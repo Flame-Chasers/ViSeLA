@@ -8,6 +8,8 @@
   <a href="https://doi.org/10.1145/3767308.3836472"><img src="https://img.shields.io/badge/ACM-DOI-005A9C" alt="ACM DOI"></a>
   <a href="https://flame-chasers.github.io/ViSeLA/"><img src="https://img.shields.io/badge/Project-Page-466675" alt="Project Page"></a>
   <a href="https://github.com/Flame-Chasers/ViSeLA/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Release-v1.0.0-555555" alt="Release v1.0.0"></a>
+  <a href="https://huggingface.co/datasets/linda23153/MultiPedes"><img src="https://img.shields.io/badge/%F0%9F%A4%97_MultiPedes-10M-FFD21E?labelColor=5B462C" alt="🤗 MultiPedes (10M)"></a>
+  <a href="#hugging-face-hub"><img src="https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-Models_%26_Benchmarks-FFD21E?labelColor=5B462C" alt="🤗 Models &amp; Benchmarks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-555555" alt="MIT License"></a>
   <a href="https://github.com/Flame-Chasers/ViSeLA/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-CPU_Tests-466675" alt="CI | CPU Tests"></a>
 </p>
@@ -269,6 +271,27 @@ Use `--queries-file` for a batch of queries, `--no-rerank` for dual-encoder retr
 | [multipedes_ham1m_4langs_json.tar.gz](https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/multipedes_ham1m_4langs_json.tar.gz) | Separate HAM four-language JSON annotations. |
 
 The aligned Parquet archive contains 1,187,383 HAM-PEDES and 1,312,617 WebPerson rows per target language. Counting the English source descriptions once, alongside Chinese, French, and German translations, gives 10,000,000 image–text pairs. Each archive includes a layout guide and uses relative image paths. Downstream filenames use `ch` for Chinese; pretraining uses `zh`.
+
+#### Hugging Face Hub
+
+Official Hub mirrors provide datasets ready for `datasets.load_dataset`, streaming previews, and checkpoints with their configurations:
+
+| Repository | Contents |
+| --- | --- |
+| [🤗 MultiPedes](https://huggingface.co/datasets/linda23153/MultiPedes) | 2.50M aligned four-language tuples (10.00M image–text pairs), plus supplementary HAM annotations. |
+| [🤗 Multilingual Benchmarks](https://huggingface.co/datasets/linda23153/ViSeLA-Multilingual-Benchmarks) | Four-language and code-switch annotations for CUHK-PEDES, ICFG-PEDES, RSTPReid, and UFineBench; Parquet and original JSON archives. |
+| [🤗 Pretrain · HAM–LUPerson](https://huggingface.co/linda23153/ViSeLA-Pretrain-HAM-LUPerson) | Epoch-1 pretraining checkpoint, configurations, and checksums. |
+| [🤗 CUHK-PEDES · Baseline Router](https://huggingface.co/linda23153/ViSeLA-CUHK-PEDES-Baseline-Router) | Fine-tuned baseline-router checkpoint, configurations, and checksums. |
+
+```python
+from datasets import load_dataset
+from huggingface_hub import hf_hub_download
+multipedes = load_dataset("linda23153/MultiPedes")
+benchmarks = load_dataset("linda23153/ViSeLA-Multilingual-Benchmarks", "cuhk_pedes_m")
+checkpoint = hf_hub_download("linda23153/ViSeLA-CUHK-PEDES-Baseline-Router", "visela_cuhk_pedes_baseline_router.pth")
+```
+
+Add `split="train", streaming=True` to stream MultiPedes. The dataset cards describe image access and configuration options; model cards provide loading and evaluation commands.
 
 Obtain the full benchmark images separately under their original terms: [CUHK-PEDES](https://github.com/ShuangLI59/Person-Search-with-Natural-Language-Description), [ICFG-PEDES](https://github.com/zifyloo/SSAN), [RSTPReid](https://github.com/NjtechCVLab/RSTPReid-Dataset), and [UFineBench](https://github.com/Zplusdragon/UFineBench). The small sample gallery in this repository is for functional demonstrations and remains subject to the source dataset's academic research terms.
 
