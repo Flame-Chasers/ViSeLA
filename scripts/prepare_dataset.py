@@ -23,6 +23,8 @@ def process_icfg_pedes(src_json: str, output_dir: str):
     The original format is already compatible; only the train/test split is separated.
     """
     print("Processing ICFG-PEDES...")
+    if not os.path.isfile(src_json):
+        raise FileNotFoundError(f"ICFG-PEDES annotation file not found: {src_json}")
 
     with open(src_json, 'r', encoding='utf-8') as f:
         data = json.load(f)
@@ -76,6 +78,8 @@ def process_rstp_reid(src_json: str, output_dir: str):
     ``img_path`` is renamed to ``file_path``.
     """
     print("Processing RSTPReid...")
+    if not os.path.isfile(src_json):
+        raise FileNotFoundError(f"RSTPReid annotation file not found: {src_json}")
 
     with open(src_json, 'r', encoding='utf-8') as f:
         data = json.load(f)

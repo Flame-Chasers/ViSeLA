@@ -13,7 +13,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 
-import ruamel.yaml as yaml
+import yaml
 
 
 class SmoothedValue(object):
@@ -281,12 +281,26 @@ def read_json(rpath):
 
 
 def update_config(config, override_cfg_str=""):
-    if override_cfg_str != "":
-        override_cfg_str = override_cfg_str.replace(";", "\n").replace(":", ": ")
-        override_cfg = yaml.load(override_cfg_str, Loader=yaml.Loader)
-        for k, v in override_cfg.items():
-            if type(v) == dict:
-                for kk, vv in v.items():
-                    config[k][kk] = vv
+    if override_cfg_str:
+        for raw_item in str(override_cfg_str).split(";"):
+            item = raw_item.strip()
+            if not item:
+                continue
+            if ":" not in item:
+                raise ValueError(f"Invalid override segment '{item}'; expected 'key:value'.")
+            raw_key, raw_val = item.split(":", 1)
+            key = raw_key.strip()
+            val = yaml.safe_load(raw_val.strip())
+            if "." in key:
+                parts = [p.strip() for p in key.split(".") if p.strip()]
+                cursor = config
+                for part in parts[:-1]:
+                    if not isinstance(cursor.get(part), dict):
+                        cursor[part] = {}
+                    cursor = cursor[part]
+                cursor[parts[-1]] = val
+            elif isinstance(val, dict) and isinstance(config.get(key), dict):
+                config[key].update(val)
             else:
-                config[k] = v
+                config[key] = val
+    return config

@@ -21,7 +21,10 @@ def load_pretrained_swin(model, ckpt_rpath=None, state_dict=None):
     if state_dict is None:
         assert isinstance(ckpt_rpath, str)
         print(f"==============> Loading weight {ckpt_rpath}......")
-        checkpoint = torch.load(ckpt_rpath, map_location='cpu')
+        try:
+            checkpoint = torch.load(ckpt_rpath, map_location='cpu', weights_only=False)
+        except TypeError:
+            checkpoint = torch.load(ckpt_rpath, map_location='cpu')
         state_dict = checkpoint['model']
 
     # delete relative_position_index since we always re-init it

@@ -1,20 +1,30 @@
 import csv
 import os
+import re
 
 import torch
-import torch.nn.functional as F
 
-from typing import Union, List, Optional, Tuple
-from misc.cclm_utils import MetricLogger, get_world_size, get_rank
+from typing import List, Optional, Tuple
+from misc.cclm_utils import MetricLogger, get_world_size, get_rank, is_dist_avail_and_initialized
 import torch.distributed as dist
-from misc.utils import is_master
+from misc.caption_dataset import LANG_TO_ID
 import numpy as np
-np.set_printoptions(
-    threshold=np.inf,      # print every element
-    linewidth=200,         # wider lines to avoid wrapping
-    precision=3,           # more decimal places
-    suppress=True          # no scientific notation for small values
-)
+
+def evaluation_lang_ids(data_loader, batch_size, device):
+    language = getattr(data_loader.dataset, 'language', None)
+    if language is None:
+        return None
+    if language not in LANG_TO_ID:
+        raise ValueError(f"Unsupported evaluation language: {language!r}")
+    return torch.full((batch_size,), LANG_TO_ID[language], dtype=torch.long, device=device)
+
+
+def average_precision(matches):
+    """Queries without a gallery positive contribute zero AP."""
+    order = torch.arange(1, matches.size(1) + 1, device=matches.device)
+    precision = matches.cumsum(dim=-1).float() / order
+    return (precision * matches).sum(dim=-1) / matches.sum(dim=-1).clamp_min(1)
+
 
 @torch.no_grad()
 def cclm_test(model, data_loader, tokenizer, config):
@@ -37,7 +47,10 @@ def cclm_test(model, data_loader, tokenizer, config):
         text_input = tokenizer(text, padding='max_length', truncation=True, max_length=config.experiment.text_length,
                                return_tensors="pt").to(device)
 
-        text_feat, _ = model.get_text_embeds(text_input.input_ids, text_input.attention_mask)
+        text_feat, _ = model.get_text_embeds(
+            text_input.input_ids, text_input.attention_mask,
+            lang_ids=evaluation_lang_ids(data_loader, text_input.input_ids.size(0), device),
+        )
         text_embed = model.get_features(text_embeds=text_feat)
 
         text_embeds.append(text_embed)
@@ -74,19 +87,21 @@ def cclm_test(model, data_loader, tokenizer, config):
     start = rank*step
     end = min(sims_matrix.size(0), start + step)
 
+    k_test = min(int(config.model.k_test), sims_matrix.size(1))
     for i, sims in enumerate(metric_logger.log_every(sims_matrix[start:end], 1000, header)):
-        topk_sim, topk_idx = sims.topk(k=config.model.k_test, dim=0)
+        topk_sim, topk_idx = sims.topk(k=k_test, dim=0)
         encoder_output = image_feats[topk_idx]
         encoder_att = torch.ones(encoder_output.size()[:-1], dtype=torch.long).to(device)
 
         output = model.get_cross_embeds(image_embeds=encoder_output, image_atts=encoder_att,
-                                        text_embeds=text_feats[start + i].repeat(config.model.k_test, 1, 1),
-                                        text_atts=text_atts[start + i].repeat(config.model.k_test, 1))
+                                        text_embeds=text_feats[start + i].repeat(k_test, 1, 1),
+                                        text_atts=text_atts[start + i].repeat(k_test, 1))
         score = model.itm_head(output[:, 0, :])[:, 1]
 
         score_matrix_t2i[start + i, topk_idx] = score
-    dist.barrier()
-    torch.distributed.all_reduce(score_matrix_t2i, op=torch.distributed.ReduceOp.SUM)
+    if is_dist_avail_and_initialized():
+        dist.barrier()
+        torch.distributed.all_reduce(score_matrix_t2i, op=torch.distributed.ReduceOp.SUM)
 
     score_matrix_t2i = score_matrix_t2i.cpu().numpy()
     return score_matrix_t2i
@@ -114,12 +129,7 @@ def metric_eval(scores_t2i, img2person, txt2person, config):
     ir10 = acc_k(matches, k=10).item()
     ir_mean = (ir1 + ir5 + ir10) / 3
 
-    real_num = matches.sum(dim=-1)
-    tmp_cmc = matches.cumsum(dim=-1).float()
-    order = torch.arange(start=1, end=matches.size(1) + 1, dtype=torch.long).to(device)
-    tmp_cmc /= order
-    tmp_cmc *= matches
-    AP = tmp_cmc.sum(dim=-1) / real_num
+    AP = average_precision(matches)
     mAP = AP.mean() * 100.0
 
     eval_result = {'r1': ir1,
@@ -132,7 +142,7 @@ def metric_eval(scores_t2i, img2person, txt2person, config):
     return eval_result
 
 
-def save_query_artifact(scores_t2i, img2person, txt2person, config, method: str, seed: int, language: str):
+def save_query_artifact(scores_t2i, img2person, txt2person, config, method: str, seed: int, language: str, identifier: Optional[str] = None):
     device = config.device
     scores_t2i = torch.Tensor(scores_t2i).to(device)
     img2person = img2person.to(device)
@@ -145,16 +155,14 @@ def save_query_artifact(scores_t2i, img2person, txt2person, config, method: str,
     def hit_at(k: int):
         return (matches[:, :k].sum(dim=-1) > 0).long()
 
-    real_num = matches.sum(dim=-1).clamp_min(1)
-    tmp_cmc = matches.cumsum(dim=-1).float()
-    order = torch.arange(start=1, end=matches.size(1) + 1, dtype=torch.long).to(device)
-    tmp_cmc /= order
-    tmp_cmc *= matches
-    ap = tmp_cmc.sum(dim=-1) / real_num
+    ap = average_precision(matches)
 
     artifact_dir = os.path.join(config.model.saved_path, "query_artifacts")
     os.makedirs(artifact_dir, exist_ok=True)
-    output_path = os.path.join(artifact_dir, f"{language}.csv")
+    suffix = ""
+    if identifier is not None:
+        suffix = "_" + re.sub(r"[^A-Za-z0-9._+-]", "_", str(identifier))
+    output_path = os.path.join(artifact_dir, f"{language}{suffix}.csv")
 
     person_ids = txt2person.detach().cpu().tolist()
     hit1 = hit_at(1).detach().cpu().tolist()
@@ -229,7 +237,10 @@ def get_refiner_attn(
         return_tensors="pt"
     ).to(device)
 
-    text_feat, _ = model.get_text_embeds(text_input.input_ids, text_input.attention_mask)
+    text_feat, _ = model.get_text_embeds(
+        text_input.input_ids, text_input.attention_mask,
+        lang_ids=evaluation_lang_ids(data_loader, text_input.input_ids.size(0), device),
+    )
     tokens = tokenizer.convert_ids_to_tokens(text_input.input_ids[0])
     txt_attn = model.refiner.get_attn(text_feat)
     txt_attn = txt_attn.cpu().numpy()[0]

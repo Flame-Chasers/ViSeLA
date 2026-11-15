@@ -3,7 +3,8 @@
 
 import torch
 from einops import rearrange
-from models.xvlm import XVLMBase, load_pretrained
+from models.xvlm import XVLMBase, expand_moe_experts_if_needed, load_pretrained
+from utils.torch_io import load_torch_checkpoint
 
 
 class XVLMPretrain(XVLMBase):
@@ -12,14 +13,14 @@ class XVLMPretrain(XVLMBase):
     Inherits from XVLMBase which already includes the Refiner module.
     """
 
-    def __init__(self, config, load_vision_params=True, load_text_params=True, pretraining=True):
+    def __init__(self, config, load_vision_params=True, load_text_params=True, pretraining=True, config_text=None):
         super().__init__(config, load_vision_params=load_vision_params, load_text_params=load_text_params,
                          use_contrastive_loss=True, use_matching_loss=True, use_mlm_loss=True, use_bbox_loss=True,
-                         config_text=None, pretraining=pretraining)
+                         config_text=config_text, pretraining=pretraining)
 
     def forward_multimodal(self, image, text_ids, text_atts, text_ids_masked=None, masked_pos=None, masked_ids=None,
                            image_atts=None, idx_to_group_img=None, target_bbox=None, is_image=None,
-                           ret_bbox_loss=False, ret_match_loss=True, idx=None):
+                           ret_bbox_loss=False, ret_match_loss=True, idx=None, lang_ids=None):
         """Forward for image-text multimodal pretraining"""
 
         if ret_bbox_loss:
@@ -28,7 +29,7 @@ class XVLMPretrain(XVLMBase):
         else:
             image_embeds, image_atts, _ = self.get_vision_embeds(image)
 
-        text_embeds, _ = self.get_text_embeds(text_ids, text_atts)
+        text_embeds, _ = self.get_text_embeds(text_ids, text_atts, lang_ids=lang_ids)
 
         image_feat, text_feat = self.get_features(image_embeds, text_embeds)
 
@@ -40,7 +41,7 @@ class XVLMPretrain(XVLMBase):
             # Use same device as loss_itc to avoid device mismatch
             loss_itm = loss_itc.new_zeros(())
 
-        loss_mlm = self.get_mlm_loss(text_ids_masked, text_atts, image_embeds, image_atts, masked_pos, masked_ids)
+        loss_mlm = self.get_mlm_loss(text_ids_masked, text_atts, image_embeds, image_atts, masked_pos, masked_ids, lang_ids=lang_ids)
 
         loss = {'loss_itc': loss_itc, 'loss_itm': loss_itm, 'loss_mlm': loss_mlm}
 
@@ -60,23 +61,23 @@ class XVLMPretrain(XVLMBase):
         return loss
 
     def forward_text(self, text_ids=None, text_atts=None,
-                     text_ids_masked=None, masked_pos=None, masked_ids=None):
+                     text_ids_masked=None, masked_pos=None, masked_ids=None, lang_ids=None):
         """Forward for text-only pretraining (MLM only)"""
-        loss = self.get_mlm_loss(text_ids_masked, text_atts, None, None, masked_pos, masked_ids)
+        loss = self.get_mlm_loss(text_ids_masked, text_atts, None, None, masked_pos, masked_ids, lang_ids=lang_ids)
         return {'loss_mlm': loss}
 
     def forward(self, image=None, text_ids=None, text_atts=None,
                 text_ids_masked=None, masked_pos=None, masked_ids=None,
                 image_atts=None, idx_to_group_img=None, target_bbox=None, is_image=None,
-                ret_bbox_loss=False, ret_match_loss=True, idx=None):
+                ret_bbox_loss=False, ret_match_loss=True, idx=None, lang_ids=None):
 
         if image is None:  # text only
             loss = self.forward_text(text_ids, text_atts, text_ids_masked,
-                                     masked_pos, masked_ids)
+                                     masked_pos, masked_ids, lang_ids=lang_ids)
         else:
             loss = self.forward_multimodal(image, text_ids, text_atts, text_ids_masked, masked_pos, masked_ids,
                                            image_atts, idx_to_group_img, target_bbox, is_image, ret_bbox_loss,
-                                           ret_match_loss=ret_match_loss, idx=idx)
+                                           ret_match_loss=ret_match_loss, idx=idx, lang_ids=lang_ids)
 
         return loss
 
@@ -115,13 +116,20 @@ class XVLMPretrain(XVLMBase):
         # Replace text encoder if specified
         if text_ckpt_rpath:
             print(f"### Replacing text encoder from {text_ckpt_rpath}")
-            text_state_dict = torch.load(text_ckpt_rpath, map_location='cpu')
+            text_state_dict = load_torch_checkpoint(text_ckpt_rpath, map_location='cpu')
             for k in list(text_state_dict.keys()):
                 if k.startswith('roberta.'):
                     new_k = 'text_encoder.bert.' + k[8:]
                     text_state_dict[new_k] = text_state_dict[k]
                     del text_state_dict[k]
             state_dict.update(text_state_dict)
+
+        state_dict = expand_moe_experts_if_needed(
+            state_dict,
+            expert_blocks=config.get('expert_blocks', []),
+            num_of_experts=config.get('num_of_experts', 0),
+            has_bert_prefix=True,
+        )
 
         msg = self.load_state_dict(state_dict, strict=False)
         print("unexpected_keys: ", msg.unexpected_keys)

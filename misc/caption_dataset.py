@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import posixpath
+import warnings
 from collections import defaultdict
 
 from random import randint, shuffle
@@ -19,6 +21,19 @@ Image.MAX_IMAGE_PIXELS = None
 LANG_TO_ID = {"en": 0, "zh": 1, "ch": 1, "de": 2, "fr": 3}  # both 'ch' and 'zh' map to the Chinese id
 
 
+def normalize_image_path(path):
+    return posixpath.normpath(str(path).replace("\\", "/"))
+
+
+def caption_key(item, caption_index, image_root=""):
+    path = item.get("file_path", item.get("img_path"))
+    if not path:
+        raise ValueError("Code-switch records require file_path or img_path")
+    if image_root:
+        path = os.path.join(image_root, path)
+    return str(item["id"]), normalize_image_path(path), caption_index
+
+
 class ps_train_dataset(Dataset):
     def __init__(self, config, transform, split, max_words=30):
         self.config = config
@@ -35,7 +50,7 @@ class ps_train_dataset(Dataset):
         # Multilingual code-switch augmentation settings
         self.use_code_switch = getattr(config.data, 'use_code_switch', False)
         self.code_switch_prob = getattr(config.data, 'code_switch_prob', 0.3)
-        self.code_switch_map = {}  # {(person_id, lan, cap_idx): [variant1, variant2]}
+        self.code_switch_map = {}
 
         # Load the code-switch variants for every language
         if self.use_code_switch:
@@ -47,35 +62,44 @@ class ps_train_dataset(Dataset):
                         with open(cs_file, 'r', encoding='utf-8') as f:
                             cs_data = json.load(f)
                         for item in cs_data:
-                            person_id = str(item.get('id'))
                             captions_cs = item.get('captions_cs', [])
                             for cap_idx, variants in enumerate(captions_cs):
-                                key = (person_id, lan, cap_idx)
+                                key = (*caption_key(item, cap_idx, image_root), lan)
+                                if key in self.code_switch_map:
+                                    raise ValueError(f"Duplicate code-switch caption key: {key}")
                                 self.code_switch_map[key] = variants
-                        print(f"Loaded {len([k for k in self.code_switch_map.keys() if k[1] == lan])} code-switch entries for language '{lan}'")
+                        print(f"Loaded {len([k for k in self.code_switch_map.keys() if k[-1] == lan])} code-switch entries for language '{lan}'")
+                    else:
+                        warnings.warn(f"Code-switch augmentation file not found: {cs_file}", RuntimeWarning)
                 print(f"Loaded {len(self.code_switch_map)} code-switch entries in total")
+
+            else:
+                raise FileNotFoundError(f"Code-switch augmentation directory not found: {cs_dir!r}")
+
+        if not lan_list:
+            raise ValueError("config.data.languages must contain at least one language code")
+
+        # Shared tokenizer and MLM masking generator across all languages
+        self.tokenizer = build_tokenizer(config['text_encoder'])
+        self.add_eos = True  # always add eos
+
+        self.cls_token = self.tokenizer.cls_token
+        self.eos_token = self.tokenizer.sep_token
+        self.pad_token_id = self.tokenizer.pad_token_id
+        self.mask_token_id = self.tokenizer.mask_token_id
+
+        self.mask_generator = TextMaskingGenerator(self.tokenizer, config.mlm.mask_prob,
+                                                   config.mlm.max_masks, config.mlm.skipgram_prb,
+                                                   config.mlm.skipgram_size, mask_whole_word=False)
+        self.max_tokens = config.experiment.text_length
+        self.max_masks = config.mlm.max_masks
+        self.PAD_mask = -100  # loss will ignore this
 
         for lan in lan_list:
             ann_file = os.path.join(ann_root, split + '_reid_' + lan + '.json')
 
-            with open(ann_file) as f:
+            with open(ann_file, 'r', encoding='utf-8') as f:
                 anns = json.load(f)
-
-            # for MLM
-            self.tokenizer = build_tokenizer(config['text_encoder'])
-            self.add_eos = True  # always add eos
-
-            self.cls_token = self.tokenizer.cls_token
-            self.eos_token = self.tokenizer.sep_token
-            self.pad_token_id = self.tokenizer.pad_token_id
-            self.mask_token_id = self.tokenizer.mask_token_id
-
-            self.mask_generator = TextMaskingGenerator(self.tokenizer, config.mlm.mask_prob,
-                                                    config.mlm.max_masks, config.mlm.skipgram_prb,
-                                                    config.mlm.skipgram_size, mask_whole_word=False)
-            self.max_tokens = config.experiment.text_length
-            self.max_masks = config.mlm.max_masks
-            self.PAD_mask = -100  # loss will ignore this
 
             for ann in anns:
                 image_path = os.path.join(image_root, ann['file_path'])
@@ -102,7 +126,7 @@ class ps_train_dataset(Dataset):
 
         # Code-switch augmentation: use an augmented caption with probability code_switch_prob
         if self.use_code_switch and rand() < self.code_switch_prob:
-            key = (str(person_id), lan, cap_idx)
+            key = (str(person_id), normalize_image_path(image_path), cap_idx, lan)
             variants = self.code_switch_map.get(key)
             if variants:
                 # Pick one variant at random
@@ -166,8 +190,10 @@ class ps_eval_dataset(Dataset):
         ann_root = config.anno_dir
         image_root = config.image_dir
         ann_file = os.path.join(ann_root, split + '_reid_' + lan + '.json')
-        anns = json.load(open(ann_file, 'r'))
+        with open(ann_file, 'r', encoding='utf-8') as f:
+            anns = json.load(f)
         self.transform = transform
+        self.language = lan
 
         self.text = []
         self.image = []
@@ -319,25 +345,3 @@ def build_tokenizer(text_encoder: str):
     tokenizer = XLMRobertaTokenizer.from_pretrained(text_encoder)
     tokenizer.add_special_tokens({'bos_token': tokenizer.cls_token, 'eos_token': tokenizer.sep_token})
     return tokenizer
-
-
-def pre_caption(caption, max_words=50):
-    caption = re.sub(
-        r"([.!\"()*#:;~])",
-        ' ',
-        caption.lower(),
-    )
-    caption = re.sub(
-        r"\s{2,}",
-        ' ',
-        caption,
-    )
-    caption = caption.rstrip('\n')
-    caption = caption.strip(' ')
-
-    # truncate caption
-    caption_words = caption.split(' ')
-    if len(caption_words) > max_words:
-        caption = ' '.join(caption_words[:max_words])
-
-    return caption

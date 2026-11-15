@@ -37,6 +37,12 @@ class AllGather(torch.autograd.Function):
             None
         )
 
+def _allgather_if_distributed(tensor: torch.Tensor) -> torch.Tensor:
+    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        return AllGather.apply(tensor, dist.get_rank(), dist.get_world_size())
+    return tensor
+
+
 class RefinerConfig(PretrainedConfig):
     model_type = 'refiner'
 
@@ -47,6 +53,7 @@ class RefinerConfig(PretrainedConfig):
             use_contrastive_loss: bool = True,  # whether to compute the refiner contrastive loss (ablation switch)
             num_query: int = 32,
             num_hidden_layers: int = 2,
+            hidden_size: int = 768,
             sim_type: str = 'avg',
             lambda_feat_div: float = 1e-2,
             lambda_attn_div: float = 1e-3,
@@ -60,6 +67,7 @@ class RefinerConfig(PretrainedConfig):
         self.use_contrastive_loss = use_contrastive_loss
         self.num_query = num_query
         self.num_hidden_layers = num_hidden_layers
+        self.hidden_size = hidden_size
         self.sim_type = sim_type
         self.lambda_feat_div = lambda_feat_div
         self.lambda_attn_div = lambda_attn_div
@@ -77,7 +85,7 @@ class Refiner(PreTrainedModel):
 
         self.cross_attn = nn.MultiheadAttention(
             embed_dim=config.hidden_size,
-            num_heads=config.hidden_size // 64,
+            num_heads=max(1, config.hidden_size // 64),
             batch_first=True
         )
         self.sim_type = config.sim_type
@@ -87,7 +95,7 @@ class Refiner(PreTrainedModel):
         self.post_init()
 
     def post_init(self):
-        scale = 768 ** -0.5
+        scale = self.config.hidden_size ** -0.5
         attn_std = scale
         proj_std = scale * ((2 * 2) ** -0.5)
 
@@ -150,8 +158,8 @@ class Refiner(PreTrainedModel):
     def forward(self, image_embeds, text_embeds, attention_mask, idx, temp, return_aux=False):
         image_attrs, image_attn = self.forward_train(image_embeds, attention_mask=None, return_attn=True)  # N K C
         text_attrs, text_attn = self.forward_train(text_embeds, attention_mask=attention_mask, return_attn=True)  # N K C
-        image_attrs_all = AllGather.apply(image_attrs.contiguous(), torch.distributed.get_rank(), torch.distributed.get_world_size())  # NG K C
-        text_attrs_all = AllGather.apply(text_attrs.contiguous(), torch.distributed.get_rank(), torch.distributed.get_world_size())  # NG k C
+        image_attrs_all = _allgather_if_distributed(image_attrs.contiguous())  # NG K C
+        text_attrs_all = _allgather_if_distributed(text_attrs.contiguous())  # NG K C
 
         sim_i2t = self.compute_sim(image_attrs_all, text_attrs_all)
         sim_t2i = sim_i2t.t()
@@ -161,7 +169,7 @@ class Refiner(PreTrainedModel):
 
         idx = idx.view(-1, 1)
         assert idx.size(0) == image_attrs.size(0)
-        idx_all = AllGather.apply(idx, torch.distributed.get_rank(), torch.distributed.get_world_size())
+        idx_all = _allgather_if_distributed(idx)
         pos_idx = torch.eq(idx_all, idx_all.t()).float()
         sim_targets = pos_idx / pos_idx.sum(1, keepdim=True)
         loss_t2i = compute_itc(sim_t2i, sim_targets)

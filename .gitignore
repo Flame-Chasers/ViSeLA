@@ -50,3 +50,7 @@ wandb/
 
 ### Local copies of the example configs
 local_*.yaml
+
+### Offline code-switch translation cache and progress files
+.cs_cache_*.json
+.cs_progress_*.jsonl

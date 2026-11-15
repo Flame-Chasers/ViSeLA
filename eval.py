@@ -27,16 +27,19 @@ from misc.data import build_pedes_data
 from misc.eval import cclm_test, metric_eval, get_refiner_attn
 from misc.utils import parse_config, init_distributed_mode, set_seed, is_master, is_using_distributed, \
     AverageMeter
-# from model.tbps_model import clip_vitb
 from transformers import XLMRobertaTokenizer
 from misc.cclm_utils import get_rank
 
-# +++ Visualization helpers: begin +++
 
 # Use a font that covers CJK characters so Chinese tokens render in the heatmaps.
 # Install it if missing, e.g. the 'Noto Sans CJK JP' package for your platform.
 try:
-    plt.rcParams['font.sans-serif'] = ['Noto Sans CJK JP']
+    plt.rcParams['font.sans-serif'] = [
+        'Noto Sans CJK JP',
+        'Noto Sans CJK SC',
+        'DejaVu Sans',
+        *plt.rcParams.get('font.sans-serif', []),
+    ]
     plt.rcParams['axes.unicode_minus'] = False
 except Exception as e:
     print(f"Font setup warning: {e}")
@@ -205,7 +208,6 @@ def draw_multi_language_heatmap(all_lang_data, save_path):
     print(f"Saved multi-language attention heatmap to: {save_path}")
     plt.close(fig)
 
-# +++ Visualization helpers: end +++
 
 
 def _safe_name(name: str) -> str:
@@ -308,9 +310,9 @@ def run(config, args):
     print(config)
 
     # data
-    dataloader = build_pedes_data(config)
-    train_loader = dataloader['train_loader']
-    num_classes = len(train_loader.dataset.person2text)
+    use_id = bool(config.get('id', {}).get('use_id', False))
+    dataloader = build_pedes_data(config, include_train=use_id)
+    num_classes = len(dataloader['train_loader'].dataset.person2text) if use_id else 0
 
     from models.model_retrieval import ViSeLA
     model = ViSeLA(config=config, num_classes=num_classes)
@@ -420,9 +422,6 @@ if __name__ == '__main__':
     config_path = args.config
     config = parse_config(config_path)
 
-    # ========================================================================
-    # Checkpoint selection: command-line arguments take precedence over the config
-    # ========================================================================
     if args.resume:
         # Explicit checkpoint path
         config.model.resume = args.resume

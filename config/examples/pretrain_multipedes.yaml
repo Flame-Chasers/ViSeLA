@@ -1,4 +1,4 @@
-# ViSeLA pre-training on MultiPedes (8M multilingual image-text pairs) with Pretrain.py.
+# ViSeLA pre-training on MultiPedes (10M multilingual image-text pairs across 1.25M images) with Pretrain.py.
 # Produces the pre-trained checkpoint used as model.resume by the fine-tuning examples.
 # Edit the placeholder paths: text_encoder and train_file; pass the CCLM-X2VLM checkpoint via --checkpoint.
 accelerator:
@@ -95,7 +95,7 @@ skipgram_size: 3
 text_encoder: /path/to/xlm-roberta-base
 text_fusion_start_at: 12
 text_num_hidden_layers: 18
-# Epoch sampling budget, retained from the experiment config; MultiPedes has 8M pairs.
+# Epoch sampling budget matching MultiPedes (10M image-text pairs across en/zh/fr/de).
 # Pretrain.py uses ceil(train_dataset_size / (images.batch_size * world_size))
 # steps per epoch over repeating shards, sampling one caption per image visit.
 # At 72 samples/GPU on 4 GPUs this is 34,723 steps/epoch (69,446 over 2 epochs).

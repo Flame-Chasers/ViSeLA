@@ -1,0 +1,32 @@
+[
+  {
+    "lang": "en",
+    "target_id": 12004,
+    "target_image": "cuhk_12004.jpg",
+    "text": "A man wearing a blue and white stripe tank top, a pair of green pants and a pair of pink shoes."
+  },
+  {
+    "lang": "zh",
+    "target_id": 12216,
+    "target_image": "cuhk_12216.jpg",
+    "text": "一个穿着紫色衬衫、黑色鞋子、灰色长裙和右手拿着黑色包的女人。"
+  },
+  {
+    "lang": "fr",
+    "target_id": 12007,
+    "target_image": "cuhk_12007.jpg",
+    "text": "La femme porte un t-shirt teal, des pantalons noirs et des chaussures de tennis bleues. Elle porte des lunettes et transporte un sac à dos rouge."
+  },
+  {
+    "lang": "de",
+    "target_id": 12648,
+    "target_image": "cuhk_12648.jpg",
+    "text": "Eine Frau trägt ein rosa Hemd, ein Paar schwarze Hosen und ein Paar weiße Schuhe."
+  },
+  {
+    "lang": "cs",
+    "target_id": 1,
+    "target_image": "cuhk_00001.jpg",
+    "text": "A 步行者 with 黑暗 hair is wearing 红色 and 白色 鞋子, a black hooded sweatshirt, and 黑色 pants."
+  }
+]

@@ -15,7 +15,7 @@ Fixes #(issue number)
 
 ## Checklist
 
-- [ ] I have read the [CONTRIBUTING](/CONTRIBUTING.md) guidelines
+- [ ] I have read the [CONTRIBUTING](../CONTRIBUTING.md) guidelines
 - [ ] My code follows the project's code style
 - [ ] I have tested my changes locally
 - [ ] I have added/updated documentation as needed

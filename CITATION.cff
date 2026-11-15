@@ -1,0 +1,79 @@
+cff-version: 1.2.0
+message: "If you use ViSeLA or MultiPedes in your research, please cite our ACM MM 2026 paper."
+title: "Vision-Grounded Semantic Learning and Alignment for Scalable Multilingual Text-Based Person Retrieval"
+type: software
+version: 1.0.0
+date-released: "2026-11-11"
+license: MIT
+repository-code: "https://github.com/Flame-Chasers/ViSeLA"
+url: "https://flame-chasers.github.io/ViSeLA/"
+doi: 10.1145/3767308.3836472
+keywords:
+  - text-based person retrieval
+  - multilingual vision-language learning
+  - mixture-of-experts
+  - cross-modal alignment
+  - pedestrian retrieval
+  - ACM Multimedia
+authors:
+  - family-names: Zhou
+    given-names: Xinyu
+    email: xyzhou25@stu.suda.edu.cn
+    orcid: "https://orcid.org/0009-0008-7547-1786"
+    affiliation: "Soochow University, Suzhou, China"
+  - family-names: Li
+    given-names: Fan
+    affiliation: "Soochow University, Suzhou, China"
+  - family-names: Chen
+    given-names: Shasha
+    affiliation: "Soochow University, Suzhou, China"
+  - family-names: Cao
+    given-names: Min
+    email: mcao@suda.edu.cn
+    affiliation: "Soochow University, Suzhou, China"
+  - family-names: Ahmat
+    given-names: Ahtamjan
+    affiliation: "The Xinjiang Technical Institute of Physics & Chemistry, Chinese Academy of Sciences"
+  - family-names: Zhu
+    given-names: Qiaoming
+    affiliation: "Soochow University, Suzhou, China"
+  - family-names: Ye
+    given-names: Mang
+    affiliation: "Wuhan University, Wuhan, China"
+preferred-citation:
+  type: conference-paper
+  title: "Vision-Grounded Semantic Learning and Alignment for Scalable Multilingual Text-Based Person Retrieval"
+  authors:
+    - family-names: Zhou
+      given-names: Xinyu
+      email: xyzhou25@stu.suda.edu.cn
+      orcid: "https://orcid.org/0009-0008-7547-1786"
+      affiliation: "Soochow University, Suzhou, China"
+    - family-names: Li
+      given-names: Fan
+      affiliation: "Soochow University, Suzhou, China"
+    - family-names: Chen
+      given-names: Shasha
+      affiliation: "Soochow University, Suzhou, China"
+    - family-names: Cao
+      given-names: Min
+      email: mcao@suda.edu.cn
+      affiliation: "Soochow University, Suzhou, China"
+    - family-names: Ahmat
+      given-names: Ahtamjan
+      affiliation: "The Xinjiang Technical Institute of Physics & Chemistry, Chinese Academy of Sciences"
+    - family-names: Zhu
+      given-names: Qiaoming
+      affiliation: "Soochow University, Suzhou, China"
+    - family-names: Ye
+      given-names: Mang
+      affiliation: "Wuhan University, Wuhan, China"
+  collection-title: "Proceedings of the 34th ACM International Conference on Multimedia (MM '26)"
+  conference:
+    name: "34th ACM International Conference on Multimedia"
+    city: "Rio de Janeiro"
+    country: BR
+  year: 2026
+  doi: 10.1145/3767308.3836472
+  url: "https://arxiv.org/abs/2611.15328"
+  notes: "Oral Presentation, ACM MM 2026 Outstanding Paper Award"

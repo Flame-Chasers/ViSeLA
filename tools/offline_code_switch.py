@@ -43,16 +43,20 @@ import os
 import random
 import re
 import logging
+import sys
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Set, Tuple
 from functools import lru_cache
 from tqdm import tqdm
 
-import spacy
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from misc.caption_dataset import caption_key
+
 import torch
 from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
 
-# Logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
@@ -130,10 +134,6 @@ DOMAIN_VOCAB: Dict[str, Set[str]] = {
         # Body parts / attributes
         "hair", "beard", "mustache", "bald", "tall", "slim", "heavy",
     },
-    # Domain vocabularies for other languages can be added here
-    # "ch": {...},
-    # "de": {...},
-    # "fr": {...},
 }
 
 # Custom stopwords that complement the spaCy built-in lists:
@@ -175,7 +175,7 @@ def parse_args() -> argparse.Namespace:
     # Input / output
     parser.add_argument("--input", required=True, help="input JSON file")
     parser.add_argument("--output", required=True, help="output JSON file")
-    parser.add_argument("--progress", default=None, help="progress file for resuming (JSONL)")
+    parser.add_argument("--progress", default=None, help="caption result journal (default: <output>.progress.jsonl); supports resume")
     parser.add_argument("--cache", default=None, help="translation cache file (JSON)")
 
     # Model
@@ -229,6 +229,9 @@ class TranslationCache:
         """Save the cache to disk."""
         if self.cache_path:
             try:
+                parent = os.path.dirname(os.path.abspath(self.cache_path))
+                if parent:
+                    os.makedirs(parent, exist_ok=True)
                 with open(self.cache_path, 'w', encoding='utf-8') as f:
                     json.dump(self.cache, f, ensure_ascii=False, indent=2)
                 logger.info(f"Saved {len(self.cache)} cached translations")
@@ -267,6 +270,7 @@ class CodeSwitchAugmentor:
         max_consecutive: int = 2,
         max_len_ratio: float = 1.6,
     ):
+        self.translation_failures = 0
         self.device = device
         self.cache = cache
 
@@ -285,10 +289,20 @@ class CodeSwitchAugmentor:
 
         self.min_ratio = min_ratio
         self.max_ratio = max_ratio
+        if max_consecutive < 1:
+            raise ValueError("max_consecutive must be >= 1")
         self.max_consecutive = max_consecutive
         self.max_len_ratio = max_len_ratio
 
         # spaCy handles tokenization and POS filtering for every language
+        try:
+            import spacy
+        except ImportError as e:
+            raise RuntimeError(
+                "spaCy is required to run offline code-switching augmentation. "
+                "Install it with: pip install 'spacy>=3.8,<3.9'"
+            ) from e
+
         spacy_model = SPACY_MODELS[self.source_lang]
 
         try:
@@ -379,23 +393,20 @@ class CodeSwitchAugmentor:
 
         # Pick candidates while limiting consecutive replacements
         selected = []
-        consecutive = 0
-        last_idx = -10
-
+        positions = set()
         for idx, word, _ in candidates:
             if len(selected) >= num_replace:
                 break
-
-            # Consecutive-run check
-            if idx == last_idx + 1:
-                consecutive += 1
-                if consecutive > self.max_consecutive:
-                    continue
-            else:
-                consecutive = 1
-
+            left = idx - 1
+            while left in positions:
+                left -= 1
+            right = idx + 1
+            while right in positions:
+                right += 1
+            if right - left - 1 > self.max_consecutive:
+                continue
             selected.append((idx, word))
-            last_idx = idx
+            positions.add(idx)
 
         return selected
 
@@ -440,7 +451,8 @@ class CodeSwitchAugmentor:
             return translation
 
         except Exception as e:
-            logger.debug(f"Translation failed for '{word}' ({source_lang} -> {target_lang}): {e}")
+            self.translation_failures += 1
+            logger.warning(f"Translation failed for '{word}' ({source_lang} -> {target_lang}): {e}")
             return word
 
     def _filter_translation(self, original: str, translation: str) -> bool:
@@ -534,39 +546,84 @@ class CodeSwitchAugmentor:
         return "".join(result_parts).strip()
 
 
-def load_progress(progress_path: Optional[str]) -> Set[str]:
-    """Load the set of already processed ids."""
-    done = set()
-    if progress_path and os.path.exists(progress_path):
+def augment_records(data, output_path, augmentor, target_langs, num_variants, progress_path=None):
+    """Persist each completed caption and resume from the saved variants."""
+    output = Path(output_path)
+    journal = Path(progress_path or (str(output) + ".progress.jsonl"))
+    if journal.resolve() == output.resolve():
+        raise ValueError("Output JSON and progress JSONL must use different paths")
+    completed = {}
+    if output.exists():
         try:
-            with open(progress_path, 'r', encoding='utf-8') as f:
-                for line in f:
-                    try:
-                        rec = json.loads(line.strip())
-                        done.add(str(rec.get("id", "")))
-                    except:
-                        continue
-            logger.info(f"Loaded {len(done)} processed ids from the progress file")
-        except Exception as e:
-            logger.warning(f"Failed to load progress file: {e}")
-    return done
-
-
-def append_progress(progress_path: Optional[str], item_id: Any):
-    """Append one processed id to the progress file."""
-    if not progress_path:
-        return
-    try:
-        with open(progress_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps({"id": item_id}) + '\n')
-    except Exception as e:
-        logger.warning(f"Failed to write progress: {e}")
+            old_data = json.loads(output.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            if not journal.exists():
+                raise
+            logger.warning("Output JSON is incomplete; restoring caption results from %s", journal)
+            old_data = []
+        for item in old_data:
+            for index, variants in enumerate(item.get("captions_cs", [])):
+                if variants:
+                    key = caption_key(item, index)
+                    if key in completed:
+                        raise ValueError(f"Duplicate persisted caption key: {key}")
+                    completed[key] = (item["captions"][index], variants)
+    if journal.exists():
+        with journal.open("rb+") as stream:
+            while line := stream.readline():
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    if stream.read(1):
+                        raise ValueError(f"Invalid progress record inside {journal}")
+                    stream.seek(-len(line), os.SEEK_END)
+                    stream.truncate()
+                    logger.warning("Removed an incomplete final progress record from %s", journal)
+                    break
+                if not line.endswith(b"\n"):
+                    stream.write(b"\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if {"key", "caption", "variants"} <= record.keys():
+                    completed[tuple(record["key"])] = (record["caption"], record["variants"])
+    results = []
+    seen = set()
+    reused = generated = 0
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    with journal.open("a", encoding="utf-8") as stream:
+        for item in tqdm(data, desc="Processing"):
+            result = {**item, "captions_cs": []}
+            results.append(result)
+            for index, caption in enumerate(item.get("captions", [])):
+                key = caption_key(item, index)
+                if key in seen:
+                    raise ValueError(f"Duplicate input caption key: {key}")
+                seen.add(key)
+                stored = completed.get(key)
+                if stored is not None and stored[0] == caption and len(stored[1]) == num_variants:
+                    variants = stored[1]
+                    reused += 1
+                else:
+                    variants = [augmentor.augment(caption, target_langs) for _ in range(num_variants)]
+                    stream.write(json.dumps({"key": key, "caption": caption, "variants": variants},
+                                            ensure_ascii=False) + "\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                    generated += 1
+                result["captions_cs"].append(variants)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8") as stream:
+        json.dump(results, stream, ensure_ascii=False, indent=2)
+        stream.flush()
+        os.fsync(stream.fileno())
+    logger.info("Captions: %d new, %d reused; translation failures: %d", generated, reused,
+                getattr(augmentor, "translation_failures", 0))
+    return results
 
 
 def main():
     args = parse_args()
 
-    # Seeds
     random.seed(args.seed)
     torch.manual_seed(args.seed)
 
@@ -578,30 +635,18 @@ def main():
     logger.info(f"Target languages: {target_langs}")
 
     # Input data
+    if not os.path.isfile(args.input):
+        raise FileNotFoundError(f"Input JSON file not found: {args.input}")
     logger.info(f"Loading input: {args.input}")
     with open(args.input, 'r', encoding='utf-8') as f:
         data = json.load(f)
     logger.info(f"{len(data)} items")
 
-    # Progress
-    done_ids = load_progress(args.progress)
+    if args.num_variants < 1:
+        raise ValueError("--num-variants must be >= 1")
 
-    # Existing output (merged when resuming)
-    existing_results = {}
-    if args.output and os.path.exists(args.output) and done_ids:
-        try:
-            with open(args.output, 'r', encoding='utf-8') as f:
-                old_data = json.load(f)
-            for item in old_data:
-                existing_results[str(item.get("id", ""))] = item
-            logger.info(f"Loaded {len(existing_results)} previously processed results")
-        except Exception as e:
-            logger.warning(f"Failed to load existing output: {e}")
-
-    # Cache
     cache = TranslationCache(args.cache)
 
-    # Augmentor
     augmentor = CodeSwitchAugmentor(
         model_name=args.model,
         device=args.device,
@@ -613,51 +658,10 @@ def main():
         max_len_ratio=args.max_len_ratio,
     )
 
-    # Process
-    results = []
-    skipped = 0
+    augment_records(data, args.output, augmentor, target_langs, args.num_variants, args.progress)
 
-    for item in tqdm(data, desc="Processing"):
-        item_id = str(item.get("id", ""))
-
-        # Reuse the stored result for already processed items
-        if item_id in done_ids:
-            if item_id in existing_results:
-                results.append(existing_results[item_id])
-            skipped += 1
-            continue
-
-        # Copy the original item
-        result_item = item.copy()
-
-        # Augment every caption
-        captions = item.get("captions", [])
-        captions_cs = []
-
-        for caption in captions:
-            variants = []
-            for _ in range(args.num_variants):
-                # The source language was fixed when the augmentor was created
-                augmented = augmentor.augment(caption, target_langs)
-                variants.append(augmented)
-            captions_cs.append(variants)
-
-        result_item["captions_cs"] = captions_cs
-        results.append(result_item)
-
-        # Record progress
-        append_progress(args.progress, item_id)
-
-    # Save results
-    logger.info(f"Saving results to: {args.output}")
-    with open(args.output, 'w', encoding='utf-8') as f:
-        json.dump(results, f, ensure_ascii=False, indent=2)
-
-    # Save the translation cache
     cache.save_cache()
 
-    # Summary
-    logger.info(f"Done: {len(results) - skipped} new, {skipped} reused")
     logger.info(f"Translation cache: {len(cache.cache)} entries")
 
 

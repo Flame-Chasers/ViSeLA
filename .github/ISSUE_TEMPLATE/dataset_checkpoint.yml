@@ -1,0 +1,27 @@
+name: Dataset or Checkpoint Question
+description: Ask about MultiPedes shards, multilingual/code-switch annotations, or released checkpoints.
+title: "[Data/Model] "
+labels: ["question"]
+body:
+  - type: dropdown
+    id: artifact
+    attributes:
+      label: Target Artifact
+      options:
+        - MultiPedes 10M Parquet (multipedes_10m_aligned_parquet.tar.gz)
+        - MultiPedes HAM 4-Language JSON (multipedes_ham1m_4langs_json.tar.gz)
+        - Downstream Multilingual Annotations (visela_downstream_multilingual_annos.tar.gz)
+        - Downstream Code-Switch Annotations (visela_downstream_codeswitch_annos.tar.gz)
+        - Pretrained Checkpoint (visela_pretrain_ham_luperson_refiner_ep1.th)
+        - CUHK-PEDES Fine-Tuned Checkpoint (visela_cuhk_pedes_baseline_router.pth)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Question or Verification Details
+      description: Include SHA-256 checksums, config file names, or evaluation metrics if relevant.
+    validations:
+      required: true

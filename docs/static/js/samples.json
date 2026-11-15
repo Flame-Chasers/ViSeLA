@@ -1,0 +1,119 @@
+{
+  "source": "https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_downstream_multilingual_annos.tar.gz",
+  "split": "test",
+  "caption_index": 0,
+  "samples": [
+    {
+      "id": 12216,
+      "source_image_path": "train_query/p11144_s13323.jpg",
+      "captions": {
+        "en": "A woman wearing a purple shirt, a pair of black shoes, a long gray skirt and a black bag in her right hand.",
+        "ch": "一个穿着紫色衬衫、黑色鞋子、灰色长裙和右手拿着黑色包的女人。",
+        "fr": "Une femme portant un chemisier violet, des chaussures noires, une jupe grise longue et un sac noir dans sa main droite.",
+        "de": "Eine Frau trägt ein lila Hemd, ein Paar schwarze Schuhe, einen langen grauen Rock und einen schwarzen Beutel in ihrer rechten Hand."
+      },
+      "highlights": {
+        "en": [
+          "purple shirt",
+          "black bag"
+        ],
+        "ch": [
+          "紫色衬衫",
+          "黑色包"
+        ],
+        "fr": [
+          "chemisier violet",
+          "sac noir"
+        ],
+        "de": [
+          "lila Hemd",
+          "schwarzen Beutel"
+        ]
+      }
+    },
+    {
+      "id": 12004,
+      "source_image_path": "train_query/p8848_s17661.jpg",
+      "captions": {
+        "en": "A man wearing a blue and white stripe tank top, a pair of green pants and a pair of pink shoes.",
+        "ch": "一个男人穿着蓝色和白色条纹的背心，一条绿色的裤子和一双粉红色的鞋子。",
+        "fr": "Un homme portant un tank top à rayures bleues et blanches, un pantalon vert et des chaussures roses.",
+        "de": "Ein Mann trägt ein blau-weiß gestreiftes Tanktop, eine grüne Hose und rosa Schuhe."
+      },
+      "highlights": {
+        "en": [
+          "blue and white stripe tank top",
+          "green pants"
+        ],
+        "ch": [
+          "蓝色和白色条纹的背心",
+          "绿色的裤子"
+        ],
+        "fr": [
+          "tank top à rayures bleues et blanches",
+          "pantalon vert"
+        ],
+        "de": [
+          "blau-weiß gestreiftes Tanktop",
+          "grüne Hose"
+        ]
+      }
+    },
+    {
+      "id": 12007,
+      "source_image_path": "train_query/p260_s495.jpg",
+      "captions": {
+        "en": "The woman wears a teal t-shirt, black pants, and blue tennis shoes. She wears glasses and carries a red backpack.",
+        "ch": "这位女士穿着一件天蓝色的T恤，黑色裤子和蓝色网球鞋。她戴着眼镜，背着一个红色的背包。",
+        "fr": "La femme porte un t-shirt teal, des pantalons noirs et des chaussures de tennis bleues. Elle porte des lunettes et transporte un sac à dos rouge.",
+        "de": "Die Frau trägt ein teal-grünes T-Shirt, schwarze Hosen und blaue Tennisschuhe. Sie trägt Brille und trägt ein rotes Rucksack."
+      },
+      "highlights": {
+        "en": [
+          "teal t-shirt",
+          "red backpack"
+        ],
+        "ch": [
+          "天蓝色的T恤",
+          "红色的背包"
+        ],
+        "fr": [
+          "t-shirt teal",
+          "sac à dos rouge"
+        ],
+        "de": [
+          "teal-grünes T-Shirt",
+          "rotes Rucksack"
+        ]
+      }
+    },
+    {
+      "id": 12648,
+      "source_image_path": "train_query/p6995_s9272.jpg",
+      "captions": {
+        "en": "A woman wearing a pink shirt, a pair of black pants and a pair of white shoes.",
+        "ch": "一个女人穿着一件粉色的衬衫、一条黑色的裤子和一双白色的鞋子。",
+        "fr": "Une femme portant une chemise rose, un pantalon noir et des chaussures blanches.",
+        "de": "Eine Frau trägt ein rosa Hemd, ein Paar schwarze Hosen und ein Paar weiße Schuhe."
+      },
+      "highlights": {
+        "en": [
+          "pink shirt",
+          "white shoes"
+        ],
+        "ch": [
+          "粉色的衬衫",
+          "白色的鞋子"
+        ],
+        "fr": [
+          "chemise rose",
+          "chaussures blanches"
+        ],
+        "de": [
+          "rosa Hemd",
+          "weiße Schuhe"
+        ]
+      }
+    }
+  ]
+}

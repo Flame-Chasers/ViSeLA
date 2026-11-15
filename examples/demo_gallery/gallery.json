@@ -1,0 +1,44 @@
+[
+  {
+    "id": 12216,
+    "file_path": "cuhk_12216.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "train_query/p11144_s13323.jpg",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  },
+  {
+    "id": 12004,
+    "file_path": "cuhk_12004.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "train_query/p8848_s17661.jpg",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  },
+  {
+    "id": 1,
+    "file_path": "cuhk_00001.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "CUHK01/0363004.png",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  },
+  {
+    "id": 12007,
+    "file_path": "cuhk_12007.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "train_query/p260_s495.jpg",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  },
+  {
+    "id": 12648,
+    "file_path": "cuhk_12648.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "train_query/p6995_s9272.jpg",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  },
+  {
+    "id": 12675,
+    "file_path": "cuhk_12675.jpg",
+    "dataset": "CUHK-PEDES(M)",
+    "source_image_path": "train_query/p7437_s9878.jpg",
+    "usage": "For academic research and retrieval pipeline demonstrations; follow the original CUHK-PEDES dataset terms."
+  }
+]

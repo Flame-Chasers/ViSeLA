@@ -64,6 +64,15 @@ routing_temp: 1.0
 moe_threshold: 0.7
 moe_use_soft: true
 
+moe:
+  type: semantic
+  top_k: 2
+  lang_expert_map:
+    en: 0
+    zh: 1
+    de: 2
+    fr: 3
+
 sdm:
   use_sdm: false
 

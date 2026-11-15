@@ -23,11 +23,22 @@ from timm.models.layers import trunc_normal_
 from models.xbert import BertConfig, BertForMaskedLM, BertModel
 from models.xroberta import RobertaForMaskedLM, RobertaModel, RobertaConfig
 import copy
+from pathlib import Path
+from easydict import EasyDict
 from .queries import Refiner, RefinerConfig
 from transformers import XLMRobertaTokenizer
+from utils.torch_io import load_torch_checkpoint
+
 
 def read_json(rpath):
-    with open(rpath, 'r') as f:
+    target = Path(rpath)
+    if not target.exists():
+        repo_fallback = Path(__file__).resolve().parent.parent / rpath
+        if repo_fallback.exists():
+            target = repo_fallback
+        else:
+            raise FileNotFoundError(f"JSON config file not found: {rpath}")
+    with open(target, 'r', encoding='utf-8') as f:
         return json.load(f)
 
 class VanillaConfig(object):
@@ -130,10 +141,19 @@ def get_bert_config(encoder_rpath, num_hidden_layers=12, cross_start_at=12):
     Args:
         cross_start_at: if it >= num_hidden_layers, no cross attn
     """
-    if 'roberta' in encoder_rpath:
-        config = RobertaConfig.from_json_file(os.path.join(encoder_rpath, 'config.json'))
+    encoder_rpath = os.path.expanduser(str(encoder_rpath))
+    config_cls = RobertaConfig if 'roberta' in encoder_rpath.lower() else BertConfig
+    local_cfg = os.path.join(encoder_rpath, 'config.json')
+    if os.path.isfile(local_cfg):
+        config = config_cls.from_json_file(local_cfg)
+    elif encoder_rpath.startswith('/path/to/') or encoder_rpath.startswith(('/', './', '../')):
+        raise FileNotFoundError(
+            f"Text encoder config not found at '{local_cfg}'. "
+            "Set text_encoder in your YAML config to a local xlm-roberta-base directory "
+            "or Hugging Face model ID 'FacebookAI/xlm-roberta-base'."
+        )
     else:
-        config = BertConfig.from_json_file(os.path.join(encoder_rpath, 'config.json'))
+        config = config_cls.from_pretrained(encoder_rpath)
 
     # set configs
     config.num_hidden_layers = num_hidden_layers
@@ -164,6 +184,44 @@ class AllGather(torch.autograd.Function):
 
 
 allgather = AllGather.apply
+
+
+def _allgather_if_distributed(tensor):
+    if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        return allgather(tensor, dist.get_rank(), dist.get_world_size())
+    return tensor
+
+
+def expand_moe_experts_if_needed(state_dict, expert_blocks, num_of_experts, has_bert_prefix=True):
+    """Expand single-FFN checkpoint layers into per-expert MoE weights while keeping pre-expanded experts intact."""
+    if not expert_blocks or not num_of_experts or num_of_experts <= 0:
+        return state_dict
+
+    encoder_prefix = "text_encoder.bert.encoder.layer" if has_bert_prefix else "text_encoder.encoder.layer"
+    target_blocks = {str(b) for b in expert_blocks}
+    new_state_dict = {}
+
+    for key, value in state_dict.items():
+        expanded = False
+        if key.startswith(encoder_prefix + "."):
+            parts = key.split(".")
+            block_idx = parts[4] if has_bert_prefix else parts[3]
+            submod_idx = 5 if has_bert_prefix else 4
+            if (
+                block_idx in target_blocks
+                and len(parts) > submod_idx + 1
+                and parts[submod_idx] in ("intermediate", "output")
+                and not parts[submod_idx + 1].isdigit()
+            ):
+                layer_sub_prefix = ".".join(parts[:submod_idx + 1])
+                rest = ".".join(parts[submod_idx + 1:])
+                for j in range(num_of_experts):
+                    new_state_dict[f"{layer_sub_prefix}.{j}.{rest}"] = value.clone()
+                expanded = True
+        if not expanded:
+            new_state_dict[key] = value
+
+    return new_state_dict
 
 
 def build_mlp(input_dim, output_dim):
@@ -206,7 +264,7 @@ def build_vision_encoder(config, load_params=False, refiner=None):
 
         if load_params:
             # download from https://huggingface.co/openai/clip-vit-base-patch16/tree/main
-            state_dict_orig = torch.load(vision_config['ckpt'], map_location="cpu")
+            state_dict_orig = load_torch_checkpoint(vision_config['ckpt'], map_location="cpu")
             state_dict = {}
             for k, v in state_dict_orig.items():
                 if k.startswith('vision_model.'):
@@ -296,14 +354,17 @@ def build_vision_encoder(config, load_params=False, refiner=None):
 
 
 def build_text_encoder(config, vision_width, load_text_params=False, use_mlm_loss=False, config_text=None, refiner=None, refiner_config=None):
-    # if config_text is None:
-    config_text = get_bert_config(config['text_encoder'], num_hidden_layers=config['text_num_hidden_layers'],
-                                  cross_start_at=config['text_fusion_start_at'])
-    # else:
-    #     assert isinstance(config_text, BertConfig)
-
-    tokenizer = build_tokenizer(config['text_encoder'])
-    config_text.pad_token_id = tokenizer.pad_token_id
+    if config_text is None:
+        config_text = get_bert_config(config['text_encoder'], num_hidden_layers=config['text_num_hidden_layers'],
+                                      cross_start_at=config['text_fusion_start_at'])
+        tokenizer = build_tokenizer(config['text_encoder'])
+        config_text.pad_token_id = tokenizer.pad_token_id
+    else:
+        config_text = copy.deepcopy(config_text)
+        config_text.num_hidden_layers = config['text_num_hidden_layers']
+        config_text.fusion_layer = config['text_fusion_start_at']
+        config_text.embedding_dim = config_text.hidden_size
+        config_text.pad_token_id = getattr(config_text, 'pad_token_id', 1)
 
     config_text.text_encoder = config['text_encoder']
     config_text.hidden_dropout_prob = config.get('dropout', config_text.hidden_dropout_prob)  # changable dropout rate
@@ -332,8 +393,14 @@ def build_text_encoder(config, vision_width, load_text_params=False, use_mlm_los
 
     missing_keys = []
     if load_text_params:
-        print("### Initializing text encoder from ", os.path.join(config['text_encoder'], 'pytorch_model.bin'))
-        state_dict = torch.load(os.path.join(config['text_encoder'], 'pytorch_model.bin'), map_location="cpu")
+        local_bin = os.path.join(os.path.expanduser(str(config['text_encoder'])), 'pytorch_model.bin')
+        if os.path.isfile(local_bin):
+            print("### Initializing text encoder from ", local_bin)
+            state_dict = load_torch_checkpoint(local_bin, map_location="cpu")
+        else:
+            from transformers import AutoModelForMaskedLM
+            print("### Initializing text encoder from Hugging Face model ", config['text_encoder'])
+            state_dict = AutoModelForMaskedLM.from_pretrained(config['text_encoder']).state_dict()
         if 'model' in state_dict.keys():
             state_dict = state_dict['model']
 
@@ -403,7 +470,12 @@ def build_text_encoder(config, vision_width, load_text_params=False, use_mlm_los
 
 
 def load_pretrained(model, ckpt_rpath, config, is_eval=False, load_text=False):
-    checkpoint = torch.load(ckpt_rpath, map_location='cpu')
+    if not ckpt_rpath or not os.path.isfile(ckpt_rpath):
+        raise FileNotFoundError(
+            f"Checkpoint file not found: '{ckpt_rpath}'. "
+            "Pass a valid path via --resume / --checkpoint or model.resume in the YAML config."
+        )
+    checkpoint = load_torch_checkpoint(ckpt_rpath, map_location='cpu')
     state_dict = checkpoint['model'] if 'model' in checkpoint.keys() else checkpoint
 
     if is_eval:
@@ -480,6 +552,8 @@ class XVLMBase(nn.Module):
                  use_contrastive_loss=True, use_matching_loss=True, use_mlm_loss=False, use_bbox_loss=False,
                  config_text=None, pretraining=False):
         super().__init__()
+        if not isinstance(config, EasyDict):
+            config = EasyDict(config)
 
         self.init_params = []
         refiner_config_dict = config.get('refiner', None)
@@ -663,25 +737,12 @@ class XVLMBase(nn.Module):
                     flush=True)
                 del state_dict['absolute_frame_pos_embed']
         
-        new_state_dict = {}
-        num_of_experts = config.num_of_experts
-        expert_blocks = config.expert_blocks
-        if expert_blocks:
-            for key, value in state_dict.items():
-                if any(key.startswith(f'text_encoder.bert.encoder.layer.{i}.intermediate') for i in expert_blocks):
-                    for j in range(num_of_experts):
-                        i = key.split('.')[4]
-                        new_key = key.replace(f'text_encoder.bert.encoder.layer.{i}.intermediate', f'text_encoder.bert.encoder.layer.{i}.intermediate.{j}')
-                        new_state_dict[new_key] = value.clone() # independent weight copy per expert
-                elif any(key.startswith(f'text_encoder.bert.encoder.layer.{i}.output') for i in expert_blocks):
-                    for j in range(num_of_experts):
-                        i = key.split('.')[4]
-                        new_key = key.replace(f'text_encoder.bert.encoder.layer.{i}.output', f'text_encoder.bert.encoder.layer.{i}.output.{j}')
-                        new_state_dict[new_key] = value.clone() # independent weight copy per expert
-                else:
-                    new_state_dict[key] = value
-                
-        state_dict = new_state_dict
+        state_dict = expand_moe_experts_if_needed(
+            state_dict,
+            expert_blocks=config.get('expert_blocks', []),
+            num_of_experts=config.get('num_of_experts', 0),
+            has_bert_prefix=bool(config.mlm.is_mlm),
+        )
 
         msg = self.load_state_dict(state_dict, strict=False)
         print("unexpected_keys: ", msg.unexpected_keys)
@@ -690,21 +751,34 @@ class XVLMBase(nn.Module):
         print("train from scratch: ", sorted(self.init_params))
 
     def load_finetune(self, config, is_eval=False):
+        if not isinstance(config, EasyDict):
+            config = EasyDict(config)
         ckpt_rpath = config.model.resume
+        if not ckpt_rpath or not os.path.isfile(ckpt_rpath):
+            raise FileNotFoundError(
+                f"Checkpoint file not found: '{ckpt_rpath}'. "
+                "Pass a valid path via --resume or model.resume in the YAML config."
+            )
         print('load checkpoint from %s' % ckpt_rpath)
-        state_dict = load_pretrained(self, ckpt_rpath, config, is_eval=is_eval, load_text=True)['state_dict']
+        checkpoint = load_torch_checkpoint(ckpt_rpath, map_location='cpu')
+        if isinstance(checkpoint, dict) and 'state_dict' in checkpoint:
+            state_dict = dict(checkpoint['state_dict'])
+        elif isinstance(checkpoint, dict) and 'model' in checkpoint:
+            state_dict = dict(checkpoint['model'])
+        else:
+            state_dict = dict(checkpoint)
 
-        # # rename weights to fit the model
-        # temp_dict = {}
-        # keys_to_remove = []
-        # for key, value in state_dict.items():
-        #     if key.startswith(f"text_encoder.bert"):
-        #         new_key = key.replace(f"text_encoder.bert", f"text_encoder")
-        #         temp_dict[new_key] = value
-        #         keys_to_remove.append(key)
-        # for key in keys_to_remove:
-        #     del state_dict[key]
-        # state_dict.update(temp_dict)
+        if any(k.startswith('module.') for k in state_dict.keys()):
+            state_dict = {(k[7:] if k.startswith('module.') else k): v for k, v in state_dict.items()}
+
+        if not self.use_mlm:
+            remapped = {}
+            for k, v in state_dict.items():
+                if k.startswith('text_encoder.bert.'):
+                    remapped['text_encoder.' + k[len('text_encoder.bert.'):]] = v
+                else:
+                    remapped[k] = v
+            state_dict = remapped
 
         if hasattr(self, 'absolute_frame_pos_embed') and ('absolute_frame_pos_embed' in state_dict.keys()):
             pretrained = state_dict['absolute_frame_pos_embed']
@@ -874,8 +948,8 @@ class XVLMBase(nn.Module):
         assert image_feat.size(-1) == self.embed_dim
         assert text_feat.size(-1) == self.embed_dim
 
-        image_feat_all = allgather(image_feat, torch.distributed.get_rank(), torch.distributed.get_world_size())
-        text_feat_all = allgather(text_feat, torch.distributed.get_rank(), torch.distributed.get_world_size())
+        image_feat_all = _allgather_if_distributed(image_feat)
+        text_feat_all = _allgather_if_distributed(text_feat)
         logits = image_feat_all @ text_feat_all.t() / self.temp
 
         bsz = image_feat_all.shape[0]
@@ -888,7 +962,7 @@ class XVLMBase(nn.Module):
         else:
             idx = idx.view(-1, 1)
             assert idx.size(0) == image_feat.size(0)
-            idx_all = allgather(idx, torch.distributed.get_rank(), torch.distributed.get_world_size())
+            idx_all = _allgather_if_distributed(idx)
             pos_idx = torch.eq(idx_all, idx_all.t()).float()
             labels = pos_idx / pos_idx.sum(1, keepdim=True)
             loss_i2t = -torch.sum(F.log_softmax(logits, dim=1) * labels, dim=1).mean()
@@ -978,14 +1052,15 @@ class XVLMBase(nn.Module):
 
         return F.cross_entropy(output, itm_labels)
 
-    def get_mlm_loss(self, text_ids_masked, text_atts, image_embeds, image_atts, masked_pos, masked_ids):
+    def get_mlm_loss(self, text_ids_masked, text_atts, image_embeds, image_atts, masked_pos, masked_ids, lang_ids=None):
         return self.text_encoder(text_ids_masked,
                                  attention_mask=text_atts,
                                  encoder_hidden_states=image_embeds,
                                  encoder_attention_mask=image_atts,
                                  return_dict=True,
                                  labels=masked_ids,
-                                 masked_pos=masked_pos).loss
+                                 masked_pos=masked_pos,
+                                 lang_ids=lang_ids).loss
 
     def get_sdm_loss(self, image_feats, text_feats, idx, logit_scale, image_id=None, factor=0.3, epsilon=1e-8):
         """

@@ -553,82 +553,6 @@ class DropPath(nn.Module):
         return "p={}".format(self.drop_prob)
 
 
-# class BertLayer(nn.Module):
-#     def __init__(self, config, layer_num, drop_path_rate=0.0):
-#         super().__init__()
-#         self.config = config
-#         self.chunk_size_feed_forward = config.chunk_size_feed_forward
-#         self.seq_len_dim = 1
-#         self.attention = BertAttention(config, drop_path_rate=drop_path_rate)
-
-#         self.has_cross_attention = (layer_num >= config.fusion_layer)
-#         if self.has_cross_attention:
-#             self.layer_num = layer_num                
-#             self.crossattention = BertAttention(config, is_cross_attention=True, drop_path_rate=drop_path_rate)
-#         self.intermediate = BertIntermediate(config)
-#         self.output = BertOutput(config, drop_path_rate=drop_path_rate)
-
-#     def forward(
-#         self,
-#         hidden_states,
-#         attention_mask=None,
-#         head_mask=None,
-#         encoder_hidden_states=None,
-#         encoder_attention_mask=None,
-#         past_key_value=None,
-#         output_attentions=False,
-#         split_lengths=None,
-#         history_states=None,
-#     ):
-#         # decoder uni-directional self-attention cached key/values tuple is at positions 1,2
-#         self_attn_past_key_value = past_key_value[:2] if past_key_value is not None else None
-#         self_attention_outputs = self.attention(
-#             hidden_states,
-#             attention_mask,
-#             head_mask,
-#             output_attentions=output_attentions,
-#             past_key_value=self_attn_past_key_value,
-#             split_lengths=split_lengths,
-#             history_states=history_states,
-#         )
-#         attention_output = self_attention_outputs[0]
-
-#         outputs = self_attention_outputs[1:-1]
-#         assert len(outputs) <= 1, "should have only saved attns in outputs"
-#         present_key_value = self_attention_outputs[-1]
-
-#         if self.has_cross_attention and (encoder_hidden_states is not None):  # update: to utilize text data
-#             # assert encoder_hidden_states is not None, "encoder_hidden_states must be given for cross-attention layers"
-            
-#             if type(encoder_hidden_states) == list:
-#                 raise ValueError("no this case since we do not use ALBEF-NLVR anymore")
-#             else:
-#                 cross_attention_outputs = self.crossattention(
-#                     attention_output,
-#                     attention_mask,
-#                     head_mask,
-#                     encoder_hidden_states,
-#                     encoder_attention_mask,
-#                     output_attentions=output_attentions,
-#                 )
-#                 attention_output = cross_attention_outputs[0]
-#                 outputs = outputs + cross_attention_outputs[1:-1]  # add cross attentions if we output attention weights
-#                 assert len(outputs) <= 2, "should have only saved attns in outputs"
-
-#         layer_output = apply_chunking_to_forward(
-#             self.feed_forward_chunk, self.chunk_size_feed_forward, self.seq_len_dim, attention_output
-#         )
-#         outputs = (layer_output,) + outputs
-
-#         outputs = outputs + (present_key_value,)
-
-#         return outputs
-
-#     def feed_forward_chunk(self, attention_output):
-#         intermediate_output = self.intermediate(attention_output)
-#         layer_output = self.output(intermediate_output, attention_output)
-#         return layer_output
-
 class BertLayer(nn.Module):
     """
     BertLayer with Mixture-of-Experts (MoE) structure.
@@ -709,15 +633,12 @@ class BertLayer(nn.Module):
             )
             attention_output = cross_attention_outputs[0]
             outputs += cross_attention_outputs[1:-1]  # add cross attention weights
-            assert len(outputs) <= 2, "Too many attention outputs csollected."
+            assert len(outputs) <= 2, "Too many attention outputs collected."
         x_f = None
         attn = None
         if self.refiner is not None:
             x_f, attn = self.refiner.forward_train(attention_output, return_attn=True)
 
-        # ================================
-        # Feed-Forward: Either MoE or Standard FFN
-        # ================================
         if self.layer_num in self.expert_blocks:
             if self.moe_type == 'standard':
                 layer_output = self.standard_moe_forward(attention_output)
@@ -871,7 +792,11 @@ class BertLayer(nn.Module):
         outputs = torch.zeros_like(hidden_states)
 
         if lang_ids is None:
-            return self.output[0](self.intermediate[0](hidden_states), hidden_states)
+            raise ValueError("L-MoE requires lang_ids for every sample")
+        if lang_ids.shape != (B,) or lang_ids.device != hidden_states.device:
+            raise ValueError("L-MoE lang_ids must have shape (batch_size,) on the input device")
+        if lang_ids.dtype != torch.long or ((lang_ids < 0) | (lang_ids >= self.num_experts)).any():
+            raise ValueError(f"L-MoE lang_ids must be integer expert indices in [0, {self.num_experts})")
 
         for lang_id in range(self.num_experts):
             mask = (lang_ids == lang_id)  # [B]
@@ -953,7 +878,6 @@ class BertEncoder(nn.Module):
         history_states=None,
         lang_ids=None,
     ):
-        # output_attentions = True
         all_hidden_states = () if output_hidden_states else None
         all_self_attentions = () if output_attentions else None
         all_cross_attentions = () if output_attentions else None
@@ -1037,14 +961,6 @@ class BertEncoder(nn.Module):
             all_hidden_states = all_hidden_states + (hidden_states,)
 
         if not return_dict:
-            # output = {
-            #     "last_hidden_state": hidden_states,
-            #     "past_key_values": next_decoder_cache,
-            #     "hidden_states": all_hidden_states,
-            #     "attentions": all_self_attentions,
-            #     "cross_attentions": all_cross_attentions,
-            # }
-            # return {k: v for k, v in output.items() if v is not None}
             return tuple(
                 v
                 for v in [
@@ -1530,9 +1446,7 @@ class BaseModelOutputWithPoolingAndCrossAttentionsPlus(BaseModelOutputWithPoolin
     text_refine: Optional[Tuple[torch.FloatTensor]] = None
 
 class LabelSmoothSoftmaxCEV1(nn.Module):
-    '''
-    This is the autograd version, you can also try the LabelSmoothSoftmaxCEV2 that uses derived gradients
-    '''
+    """Cross entropy with label smoothing and ignored labels."""
     def __init__(self, lb_smooth=0.1, reduction='mean', ignore_index=-100):
         super(LabelSmoothSoftmaxCEV1, self).__init__()
         self.lb_smooth = lb_smooth
@@ -1919,6 +1833,7 @@ class BertForMaskedLM(BertPreTrainedModel):
         reduction='mean',
         split_lengths=None,
         past_key_values=None,  # if use unilm-way for generation
+        lang_ids=None,
     ):
         r"""
         labels (:obj:`torch.LongTensor` of shape :obj:`(batch_size, sequence_length)`, `optional`):
@@ -1946,6 +1861,7 @@ class BertForMaskedLM(BertPreTrainedModel):
             mode=mode,
             split_lengths=split_lengths,
             past_key_values=past_key_values,
+            lang_ids=lang_ids,
         )
 
         sequence_output = outputs[0]

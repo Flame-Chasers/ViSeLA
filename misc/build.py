@@ -3,6 +3,7 @@ import torch
 import numpy as np
 import math
 import torch.nn.functional as F
+from utils.torch_io import load_torch_checkpoint
 
 
 def resize_pos_embed(posemb, posemb_new, hight, width):
@@ -61,7 +62,7 @@ def load_checkpoint(model, config):
             else:
                 new_state[name] = params
     elif config.model.ckpt_type == 'saved':
-        ckpt = torch.load(os.path.join(config.model.saved_path, 'checkpoint_best.pth'), map_location='cpu')
+        ckpt = load_torch_checkpoint(os.path.join(config.model.saved_path, 'checkpoint_best.pth'), map_location='cpu')
         new_state = ckpt['model']
     else:
         raise KeyError
@@ -91,24 +92,6 @@ def cosine_scheduler(config):
     assert len(schedule) == epochs * niter_per_ep
     return schedule
 
-
-# def build_optimizer(config, model):
-#     p_wd, p_non_wd = [], []
-#     for n, p in model.named_parameters():
-#         if not p.requires_grad:
-#             continue  # frozen weights
-#         if p.ndim < 2 or 'bias' in n or 'ln' in n or 'bn' in n:
-#             p_non_wd.append(p)
-#         else:
-#             p_wd.append(p)
-#
-#     schedule_config = config.schedule
-#     optim_params = [{"params": p_wd, "weight_decay": schedule_config.weight_decay, "ratio": 1.},
-#                     {"params": p_non_wd, "weight_decay": 0, "ratio": 1.}]
-#
-#     optimizer = torch.optim.AdamW(optim_params, lr=schedule_config.lr, betas=schedule_config.betas,
-#                                   eps=schedule_config.eps, weight_decay=schedule_config.weight_decay)
-#     return optimizer
 
 
 def build_optimizer(config, model):

@@ -64,3 +64,6 @@ urllib3==2.5.0
 # tools/offline_code_switch.py. After installing spaCy, download the models:
 #   python -m spacy download en_core_web_sm zh_core_web_sm de_core_news_sm fr_core_news_sm
 # spacy>=3.8
+
+# Optional: pyarrow is required by scripts/convert_multipedes_parquet.py to convert
+# the MultiPedes Parquet shards to pretraining JSONL. Install with: pip install pyarrow

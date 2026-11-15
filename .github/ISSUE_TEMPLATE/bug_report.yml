@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a reproducible issue in training, evaluation, demo inference, or data utilities.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: State what failed and what behavior you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and Configuration
+      description: Exact CLI command and relevant YAML overrides used to trigger the issue.
+      placeholder: |
+        python tools/demo_retrieval.py --dry-run --top-k 3
+    validations:
+      required: true
+
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Full Traceback or Output
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python, PyTorch, CUDA, GPU model, and transformers versions.
+      placeholder: |
+        - OS: Ubuntu 22.04
+        - Python: 3.10
+        - PyTorch / CUDA: 2.6.0+cu124
+        - GPU: 4x NVIDIA A40
+        - Commit / Tag: v1.0.0
+    validations:
+      required: true

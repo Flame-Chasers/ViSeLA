@@ -22,7 +22,8 @@ def pil_loader(path):
 
 class cuhkpedes_eval(torch.utils.data.Dataset):
     def __init__(self, ann_file, transform, image_root):
-        self.ann = json.load(open(ann_file, 'r'))
+        with open(ann_file, 'r', encoding='utf-8') as f:
+            self.ann = json.load(f)
         self.transform = transform
         self.image_root = image_root
 
@@ -63,49 +64,48 @@ class cuhkpedes_eval(torch.utils.data.Dataset):
         return image, index
 
 
-def build_pedes_data(config):
+def build_eval_transform(size):
+    if isinstance(size, int):
+        size = (size, size)
+    return transforms.Compose([
+        transforms.Resize(size, interpolation=transforms.InterpolationMode.BICUBIC, antialias=True),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+
+
+def build_pedes_data(config, *, include_train=True):
     size = config.experiment.input_resolution
     text_length = config.experiment.text_length
     if isinstance(size, int):
         size = (size, size)
 
-    normalize = transforms.Normalize(
-        mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-    val_transform = transforms.Compose([
-        transforms.Resize(size, interpolation=transforms.InterpolationMode.BICUBIC, antialias=True),
-        transforms.ToTensor(),
-        normalize
-    ])
+    val_transform = build_eval_transform(size)
 
-    rand_from = [
-        transforms.ColorJitter(.1, .1, .1, 0),
-        transforms.RandomRotation(15),
-        transforms.RandomResizedCrop(size, (0.9, 1.0), antialias=True),
-        transforms.RandomGrayscale(),
-        transforms.RandomHorizontalFlip(),
-        transforms.RandomErasing(scale=(0.10, 0.20)),
-    ]
-    aug = Choose(rand_from, size)
-    train_dataset = ps_train_dataset(config, aug, split='train', max_words=text_length)
-    collate_fn = train_dataset.collate_fn
-
-    if is_using_distributed():
-        train_sampler = torch.utils.data.distributed.DistributedSampler(train_dataset)
-    else:
-        train_sampler = None
-    test_sampler = None
-
-    config_data = config.data
-    train_loader = DataLoader(
-        dataset=train_dataset,
-        batch_size=config_data.batch_size,
-        shuffle=train_sampler is None,
-        num_workers=config_data.num_workers,
-        pin_memory=True,
-        sampler=train_sampler,
-        drop_last=True,
-        collate_fn=collate_fn
-    )
+    train_loader = None
+    train_sampler = None
+    if include_train:
+        rand_from = [
+            transforms.ColorJitter(.1, .1, .1, 0),
+            transforms.RandomRotation(15),
+            transforms.RandomResizedCrop(size, (0.9, 1.0), antialias=True),
+            transforms.RandomGrayscale(),
+            transforms.RandomHorizontalFlip(),
+            transforms.RandomErasing(scale=(0.10, 0.20)),
+        ]
+        train_dataset = ps_train_dataset(config, Choose(rand_from, size), split='train', max_words=text_length)
+        if is_using_distributed():
+            train_sampler = torch.utils.data.distributed.DistributedSampler(train_dataset)
+        train_loader = DataLoader(
+            dataset=train_dataset,
+            batch_size=config.data.batch_size,
+            shuffle=train_sampler is None,
+            num_workers=config.data.num_workers,
+            pin_memory=True,
+            sampler=train_sampler,
+            drop_last=True,
+            collate_fn=train_dataset.collate_fn,
+        )
     lan_list = config.data.languages
     test_loaders = {}
     for lan in lan_list:
@@ -114,7 +114,7 @@ def build_pedes_data(config):
             dataset=test_dataset,
             batch_size=32,
             shuffle=False,
-            sampler=test_sampler,
+            sampler=None,
             drop_last=False,
         )
         test_loaders[lan] = test_loader

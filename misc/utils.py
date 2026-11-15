@@ -12,7 +12,9 @@ import torch.distributed as dist
 
 
 def parse_config(config_path):
-    with open(config_path) as f:
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"Config file not found: {config_path}")
+    with open(config_path, 'r', encoding='utf-8') as f:
         config = yaml.load(f, Loader=yaml.FullLoader)
     config = EasyDict(config)
     return config
@@ -70,7 +72,7 @@ def init_distributed_mode(config):
 
     if torch.cuda.is_available():
         if is_using_distributed():
-            device = f'cuda:{get_rank()}'
+            device = f'cuda:{config.distributed.local_rank}'
         else:
             device = f'cuda:{d}' if str(d := config.device).isdigit() else d
         torch.cuda.set_device(device)

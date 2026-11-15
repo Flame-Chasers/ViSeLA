@@ -3,16 +3,19 @@ import random
 import torch.nn as nn
 import torch.nn.functional as F
 from collections import OrderedDict
+from easydict import EasyDict
 from models.xvlm import XVLMBase, XVLMPlusBase
 from models.xvlm import QuickGELU, LayerNorm
 from models.queries import query_feature_diversity_loss, attention_diversity_loss
 
 class ViSeLA(XVLMBase):
-    def __init__(self, config, num_classes=None):
+    def __init__(self, config, num_classes=None, config_text=None):
+        if not isinstance(config, EasyDict):
+            config = EasyDict(config)
         # Initialize the base XVLM model for parallel data
         super().__init__(config, num_classes=num_classes, load_vision_params=False, load_text_params=False,
                          use_contrastive_loss=True, use_matching_loss=True, use_mlm_loss=config.mlm.is_mlm,
-                         use_bbox_loss=False)
+                         use_bbox_loss=False, config_text=config_text)
         self.itm_weight = config.itm.weight
         self.mim_weight = config.mim.weight
         self.num_attention_heads = self.text_encoder.config.num_attention_heads
@@ -59,7 +62,8 @@ class ViSeLA(XVLMBase):
 
         # If using masked language modeling, calculate MLM loss for both languages
         if self.use_mlm:
-            loss_mlm_sl = self.get_mlm_loss(text_ids_masked, text_atts, image_embeds, image_atts, masked_pos, masked_ids)
+            loss_mlm_sl = self.get_mlm_loss(text_ids_masked, text_atts, image_embeds, image_atts,
+                                            masked_pos, masked_ids, lang_ids=lang_ids)
             ret['loss_mlm'] = loss_mlm_sl
         if loss_refine is None:
             ret['loss_itc'] = loss_itc_sl

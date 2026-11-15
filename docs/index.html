@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ViSeLA · ACM MM 2026 Outstanding Paper Award</title>
+  <meta name="description" content="ACM Multimedia 2026 Outstanding Paper Award &amp; Oral. Discover ViSeLA, the 10M-pair MultiPedes corpus, paper benchmarks, and released code and checkpoints.">
+  <meta property="og:title" content="ViSeLA · ACM MM 2026 Outstanding Paper Award">
+  <meta property="og:description" content="Multilingual text-based person retrieval with MultiPedes, Se-L, and Vi-A.">
+  <meta property="og:image" content="https://flame-chasers.github.io/ViSeLA/static/images/figure_intro.png">
+  <meta property="og:image:alt" content="ViSeLA: semantic-aware multilingual learning and vision-grounded alignment, Figure 1">
+  <meta name="theme-color" content="#73233a">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://flame-chasers.github.io/ViSeLA/">
+  <link rel="icon" type="image/svg+xml" href="static/images/favicon.svg">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#top">ViSeLA</a>
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#overview">Overview</a>
+        <a href="#method">Method</a>
+        <a href="#multipedes">MultiPedes</a>
+        <a href="#showcase">Samples</a>
+        <a href="#benchmarks">Results</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#citation">BibTeX</a>
+        <a class="nav-cta" href="https://github.com/Flame-Chasers/ViSeLA" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="award-banner">
+          <img class="award-crest" src="static/images/award-crest.svg" width="120" height="120" alt="Gold laurel award crest">
+          <div class="award-copy"><p class="award-ribbon">ACM Multimedia 2026 · Oral Presentation</p><p class="award-title"><span aria-hidden="true">🏆</span> Outstanding Paper Award</p><p class="award-place">34th ACM International Conference on Multimedia<br>Rio de Janeiro, Brazil · November 10–14, 2026</p></div>
+        </div>
+        <h1><span class="project-name">ViSeLA</span><span class="project-title">Vision-Grounded Semantic Learning and Alignment<br class="desktop-break"> for Scalable Multilingual Text-Based Person Retrieval</span></h1>
+        <div class="authors">
+          <p><span class="author-name">Xinyu Zhou<sup>a</sup></span> · <span class="author-name">Fan Li<sup>a</sup></span> · <span class="author-name">Shasha Chen<sup>a</sup></span> · <span class="author-name">Min Cao<sup>a,*</sup></span> · <span class="author-name">Ahtamjan Ahmat<sup>b</sup></span> · <span class="author-name">Qiaoming Zhu<sup>a</sup></span> · <span class="author-name">Mang Ye<sup>c</sup></span></p>
+          <p class="affiliations"><span><sup>a</sup>Soochow University</span><span><sup>b</sup>The Xinjiang Technical Institute of Physics &amp; Chemistry, CAS</span><span><sup>c</sup>Wuhan University</span></p>
+          <p class="author-note">*Corresponding author</p>
+        </div>
+        <div class="hero-actions"><a class="btn btn-primary" href="https://arxiv.org/abs/2611.15328v1" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg>arXiv Paper</a>
+<a class="btn " href="https://arxiv.org/pdf/2611.15328v1" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Paper PDF</a>
+<a class="btn " href="https://doi.org/10.1145/3767308.3836472" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 15 6-6M8 16l-2 2a4 4 0 0 1-6-6l4-4m12 0 2-2a4 4 0 0 1 6 6l-4 4" transform="translate(2 0) scale(.83 1)"/></svg>ACM DOI</a>
+<a class="btn " href="https://openreview.net/forum?id=mKcbH8tKps" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h6"/></svg>OpenReview</a>
+<a class="btn " href="https://github.com/Flame-Chasers/ViSeLA" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>GitHub Code</a>
+<a class="btn " href="https://github.com/Flame-Chasers/ViSeLA/releases/tag/v1.0.0" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>MultiPedes &amp; Checkpoints v1.0.0</a>
+<a class="btn " href="#citation"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6H4v7h5c0 3-2 5-5 5m16-12h-6v7h5c0 3-2 5-5 5"/></svg>BibTeX</a></div>
+        <div class="hero-metrics" aria-label="Selected results from arXiv:2611.15328v1">
+          <div><span class="metric-source">MultiPedes corpus</span><strong>10.00M</strong><span class="metric-label">Image–Text Pairs</span><small>1.25M Images · EN, ZH, FR, DE</small></div>
+          <div><span class="metric-source">CUHK-PEDES(M)</span><strong>77.94<span>%</span></strong><span class="metric-label">Avg R@1</span><small>70.16% Avg mAP<br><b>+1.63</b> mAP over Bi-IRRA</small></div>
+          <div><span class="metric-source">UFineBench(M)</span><strong>91.52<span>%</span></strong><span class="metric-label">Avg R@1</span><small>90.56% Avg mAP<br>91.65% English-only R@1</small></div>
+          <div><span class="metric-source">ICFG-PEDES(M)</span><strong>69.66<span>%</span></strong><span class="metric-label">Avg R@1</span><small>English-only: 70.53% R@1<br>44.65% mAP</small></div>
+        </div>
+        <p class="hero-source">Paper results with person-centric pretraining · <a href="https://arxiv.org/html/2611.15328v1#S4.T2" target="_blank" rel="noopener">Tables 1–3, arXiv v1</a> · Avg denotes the four-language mean</p>
+      </div>
+    </section>
+
+    <section id="overview" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Overview</p>
+          <h2>Multilingual text-based person retrieval</h2>
+        </div>
+        <div class="abstract-card">
+          <h3>Abstract</h3>
+          <p>Multilingual Text-Based Person Retrieval (TBPR) aims to retrieve individuals with texts in multiple languages. Despite its practical importance, it has been overlooked by existing research, which mainly focuses on English-only retrieval. The only prior attempt at multilingual TBPR suffers from (1) the absence of a large-scale, multilingual pretraining dataset and (2) a suboptimal model architecture for multilingual text encoding and cross-modal alignment, which employs a shared encoder that overlooks linguistic heterogeneity and relies on English as a pivot for cross-modal alignment, introducing English-centric bias. For this, we contribute <strong>MultiPedes</strong>, the first large-scale, pedestrian-centric multilingual pretraining dataset. It contains 10 million image-text pairs across four languages, constructed by a multilingual quality-aware data construction pipeline. We also propose <strong>ViSeLA</strong> (Vision-grounded Semantic Learning and Alignment), a novel framework featuring: (1) a semantic-aware multilingual learning module that extends the mixture-of-experts architecture by routing language-invariant semantics to specialized experts for improved multilingual feature learning; and (2) a vision-grounded cross-modal alignment module that employs a semantic probe to capture fine-grained semantics across modalities, enabling direct cross-modal alignment without relying on a pivot language. Extensive experiments on both multilingual and English-only TBPR datasets demonstrate the effectiveness of ViSeLA. The dataset and code are available at https://github.com/Flame-Chasers/ViSeLA.</p>
+        </div>
+        <figure class="paper-figure wide">
+          <button class="figure-trigger" type="button" data-lightbox-src="static/images/figure_intro.png" data-lightbox-caption="Figure 1. (a) Multilingual TBPR, (b) the English-centered knowledge transfer paradigm, and (c) ViSeLA.">
+            <img src="static/images/figure_intro.png" alt="Figure 1: Multilingual TBPR, prior English-centered transfer, and ViSeLA" width="2833" height="2696">
+          </button>
+          <figcaption><strong>Figure 1.</strong> (a) Multilingual TBPR, where person images are retrieved with texts in multiple languages. (b) Existing method adopts a shared text encoder for all languages and relies on an English-centered knowledge transfer paradigm for cross-lingual cross-modal alignment. (c) Our ViSeLA framework introduces Se-L for multilingual learning and Vi-A for vision-grounded cross-modal alignment.</figcaption>
+        </figure>
+
+        <div class="contribution-grid">
+          <article><div class="contribution-head"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>01</span></div><h3>MultiPedes 10M Corpus</h3><p>A pedestrian-centric corpus with 10 million image–text pairs in four languages, built through consensus-guided filtering and multilingual translation.</p></article>
+          <article><div class="contribution-head"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h4l6-7m-6 7 6 7"/></svg><span>02</span></div><h3>Se-L: Semantic-Aware Multilingual MoE</h3><p>Route language-invariant semantics to specialized experts to learn from equivalent concepts across linguistically diverse descriptions.</p></article>
+          <article><div class="contribution-head"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12S6 5 12 5s10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>03</span></div><h3>Vi-A: Vision-Grounded Cross-Modal Alignment</h3><p>Use the image as a shared semantic anchor and align fine-grained multilingual cues directly through a learnable semantic probe.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="method" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Method</p>
+          <h2>Semantic routing with a visual anchor</h2>
+          <p class="section-lead">ViSeLA comprises a Semantic-aware multilingual Learning (Se-L) module for self-adaptive multilingual encoding and a Vision-grounded Cross-modal Alignment (Vi-A) module for fine-grained cross-modal alignment.</p>
+        </div>
+        <figure class="paper-figure wide">
+          <button class="figure-trigger" type="button" data-lightbox-src="static/images/figure_method.png" data-lightbox-caption="Figure 4. Overview of the ViSeLA framework.">
+            <img src="static/images/figure_method.png" alt="Figure 4: Overview of the ViSeLA framework" width="7301" height="3942">
+          </button>
+          <figcaption><strong>Figure 4.</strong> The Se-L module uses semantic information to route text features to specialized experts, while Vi-A uses the semantic probe to capture fine-grained cross-modal semantics and enable image-grounded alignment.</figcaption>
+        </figure>
+        <div class="method-grid">
+          <article><span class="mechanism-label">Semantic-aware learning</span><h3>Se-L · Route by meaning</h3><p>The semantic probe ranks token–query attention and selects the smallest expert set whose cumulative attention reaches the threshold δ. Selected experts are combined with normalized routing weights.</p><div class="formula">∑<sub>k ∈ Kᵢ</sub> P<sub>i,k</sub> ≥ δ</div></article>
+          <article><span class="mechanism-label">Vision-grounded alignment</span><h3>Vi-A · Share the visual anchor</h3><p>Shared learnable queries probe both modalities through symmetric multi-head cross-attention. Corresponding semantic cues are aligned with LogSumExp fine-grained contrastive learning.</p><div class="formula">S<sup>f</sup> = log ∑<sub>i</sub> exp(cos(v̂<sub>i</sub>, t̂<sub>i</sub>))</div></article>
+          <article><span class="mechanism-label">Training &amp; retrieval</span><h3>Align, shortlist, re-rank</h3><p>Jointly train coarse and fine-grained contrastive alignment, masked language modeling and image–text matching. Retrieval first shortlists by global similarity, then re-ranks candidates with cross-modal matching.</p><div class="formula joint-loss">ℒ = ℒ<sup>c</sup><sub>N-ITC</sub> + ℒ<sup>f</sup><sub>N-ITC</sub><br>+ ℒ<sub>MLM</sub> + λℒ<sub>ITM</sub></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="multipedes" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Dataset</p>
+          <h2>MultiPedes: a world of descriptions</h2>
+          <p class="section-lead">MultiPedes contains 10 million image–text pairs across English, Chinese, French, and German. The construction pipeline has two stages: consensus-guided filtering of English image–text pairs, followed by multilingual text translation.</p>
+        </div>
+        <div class="dataset-gallery">
+        <figure class="paper-figure wide">
+          <button class="figure-trigger" type="button" data-lightbox-src="static/images/figure_data_pipeline.png" data-lightbox-caption="Figure 2. Multilingual quality-aware data construction pipeline.">
+            <img src="static/images/figure_data_pipeline.png" alt="Figure 2: MultiPedes multilingual quality-aware data construction pipeline" width="7355" height="1767">
+          </button>
+          <figcaption><strong>Figure 2.</strong> Multilingual quality-aware data construction pipeline consisting of data curation with consensus-guided filtering and multilingual text translation.</figcaption>
+        </figure>
+        <figure class="paper-figure">
+          <button class="figure-trigger" type="button" data-lightbox-src="static/images/figure_cometwiki.png" data-lightbox-caption="Figure 3. COMET-Wiki score distributions for MultiPedes and COCO-35L.">
+            <img src="static/images/figure_cometwiki.png" alt="Figure 3: COMET-Wiki score distributions" width="2489" height="1321">
+          </button>
+          <figcaption><strong>Figure 3.</strong> Comparison of COMET-Wiki score distributions between MultiPedes and COCO-35L. Scores are averaged over three target languages for each sample.</figcaption>
+        </figure>
+        </div>
+
+        <div class="table-block">
+          <h3>Table 1 · Comparison with mainstream TBPR pretraining datasets</h3>
+          <div class="table-wrap"><table class="academic-table">
+            <thead><tr><th>Dataset</th><th>#Images</th><th>#Texts</th><th>Avg. Len</th><th>Language</th><th>TTR</th><th>CLIPScore</th></tr></thead>
+            <tbody>
+              <tr><td>LUPerson-T</td><td>1.30M</td><td>1.30M</td><td>27.39</td><td>En</td><td class="best">0.88</td><td>0.22</td></tr>
+              <tr><td>LUPerson-M</td><td>1.00M</td><td>4.00M</td><td>28.61</td><td>En</td><td>0.80</td><td>0.36</td></tr>
+              <tr><td>HAM-PEDES</td><td>1.00M</td><td>2.00M</td><td>26.30</td><td>En</td><td>0.80</td><td>0.40</td></tr>
+              <tr><td>SynTBPR</td><td>1.63M</td><td>6.62M</td><td>34.10</td><td>En</td><td>0.81</td><td class="best">0.43</td></tr>
+              <tr><td>WebPerson</td><td class="best">5M</td><td class="best">10M</td><td>23.34</td><td>En</td><td>0.81</td><td>0.40</td></tr>
+              <tr class="highlight"><td>MultiPedes</td><td>1.25M</td><td class="best">10.00M</td><td class="best">38.11</td><td>En, ZH, Fr, De</td><td>0.87</td><td>0.40</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="release-heading"><div><p class="eyebrow">Open research</p><h3>Data &amp; checkpoints</h3></div><a class="release-version" href="https://github.com/Flame-Chasers/ViSeLA/releases/tag/v1.0.0" target="_blank" rel="noopener">Release v1.0.0</a></div>
+        <div class="download-grid"><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/multipedes_10m_aligned_parquet.tar.gz"><span class="download-kind">Annotation archive<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">10M</strong><h4>MultiPedes aligned Parquet</h4><p>297 aligned HAM-PEDES &amp; WebPerson shards. 10,000,000 image–text pairs across four languages.</p><span class="download-format">Parquet · tar.gz</span></a><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/multipedes_ham1m_4langs_json.tar.gz"><span class="download-kind">Annotation archive<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">4 languages</strong><h4>HAM 1M JSON</h4><p>999,007 images with separate English, Chinese, French and German annotations.</p><span class="download-format">JSON · tar.gz</span></a><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_downstream_multilingual_annos.tar.gz"><span class="download-kind">Downstream annotations<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">32 JSONs</strong><h4>Multilingual benchmarks</h4><p>Train/test annotations for CUHK-PEDES, ICFG-PEDES, RSTPReid and UFineBench in four languages.</p><span class="download-format">JSON · tar.gz</span></a><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_downstream_codeswitch_annos.tar.gz"><span class="download-kind">Downstream annotations<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">16 JSONs</strong><h4>Code-switch training</h4><p>Multilingual code-switch training annotations for the same four downstream benchmarks.</p><span class="download-format">JSON · tar.gz</span></a><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_pretrain_ham_luperson_refiner_ep1.th"><span class="download-kind">Model weights<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">Epoch 1</strong><h4>Pretraining checkpoint</h4><p>HAM multilingual + LUPerson bilingual. Four experts, four queries, LogSumExp similarity; routing temperature 1.0.</p><span class="download-format">FP32 · .th</span></a><a class="download-card" href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_cuhk_pedes_baseline_router.pth"><span class="download-kind">Model weights<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></span><strong class="download-count">Baseline router</strong><h4>CUHK-PEDES checkpoint</h4><p>76.78% Avg R@1 · 68.67% Avg mAP. CCLM-X2VLM initialization, average similarity, routing temperature 0.85.</p><span class="download-format">FP32 · .pth</span></a></div><p class="release-note">The baseline router is a separate released configuration. Main-table ViSeLA uses MultiPedes pretraining and LogSumExp similarity. Load each checkpoint with its embedded configuration. <a href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/SHA256SUMS.txt">Download SHA256 checksums</a>.</p><p class="table-note">Full benchmark images are obtained separately under the original dataset terms. The separate HAM JSON and the aligned Parquet archive are distinct annotation sources.</p>
+      </div>
+    </section>
+
+    <section id="showcase" class="section showcase-section"><div class="container">
+      <div class="section-header"><p class="eyebrow">Four languages. One visual anchor.</p><h2>See the shared semantics</h2><p class="section-lead">Explore real CUHK-PEDES(M) test images and their parallel benchmark descriptions. Select a person to read the same sample across four languages.</p></div>
+      <div class="sample-tabs" role="tablist" aria-label="Benchmark sample"><button class="sample-tab active" id="sample-tab-12216" type="button" role="tab" aria-controls="sample-panel-12216" aria-selected="true" tabindex="0" data-sample="12216"><img src="static/images/gallery/cuhk_12216.jpg" alt="" width="40" height="56"><span>Person<br><b>ID 12216</b></span></button><button class="sample-tab " id="sample-tab-12004" type="button" role="tab" aria-controls="sample-panel-12004" aria-selected="false" tabindex="-1" data-sample="12004"><img src="static/images/gallery/cuhk_12004.jpg" alt="" width="40" height="56"><span>Person<br><b>ID 12004</b></span></button><button class="sample-tab " id="sample-tab-12007" type="button" role="tab" aria-controls="sample-panel-12007" aria-selected="false" tabindex="-1" data-sample="12007"><img src="static/images/gallery/cuhk_12007.jpg" alt="" width="40" height="56"><span>Person<br><b>ID 12007</b></span></button><button class="sample-tab " id="sample-tab-12648" type="button" role="tab" aria-controls="sample-panel-12648" aria-selected="false" tabindex="-1" data-sample="12648"><img src="static/images/gallery/cuhk_12648.jpg" alt="" width="40" height="56"><span>Person<br><b>ID 12648</b></span></button></div><div class="showcase-toolbar"><span class="source-tag">CUHK-PEDES(M) · Test split</span><label class="highlight-toggle"><input type="checkbox" id="highlight-attributes" checked> Highlight shared attributes</label></div><div class="sample-panel active" id="sample-panel-12216" role="tabpanel" aria-labelledby="sample-tab-12216"><figure class="sample-photo"><div class="photo-mat"><img src="static/images/gallery/cuhk_12216.jpg" alt="CUHK-PEDES test person 12216, original benchmark photograph"></div><figcaption><strong>Person ID 12216</strong><span>train_query/p11144_s13323.jpg</span></figcaption></figure><div class="caption-grid"><article class="caption-card" lang="en"><h3><span>English</span><small>EN</small></h3><p>A woman wearing a <mark class="attribute-1">purple shirt</mark>, a pair of black shoes, a long gray skirt and a <mark class="attribute-2">black bag</mark> in her right hand.</p></article><article class="caption-card" lang="zh"><h3><span>中文</span><small>ZH</small></h3><p>一个穿着<mark class="attribute-1">紫色衬衫</mark>、黑色鞋子、灰色长裙和右手拿着<mark class="attribute-2">黑色包</mark>的女人。</p></article><article class="caption-card" lang="fr"><h3><span>Français</span><small>FR</small></h3><p>Une femme portant un <mark class="attribute-1">chemisier violet</mark>, des chaussures noires, une jupe grise longue et un <mark class="attribute-2">sac noir</mark> dans sa main droite.</p></article><article class="caption-card" lang="de"><h3><span>Deutsch</span><small>DE</small></h3><p>Eine Frau trägt ein <mark class="attribute-1">lila Hemd</mark>, ein Paar schwarze Schuhe, einen langen grauen Rock und einen <mark class="attribute-2">schwarzen Beutel</mark> in ihrer rechten Hand.</p></article></div></div><div class="sample-panel " id="sample-panel-12004" role="tabpanel" aria-labelledby="sample-tab-12004"><figure class="sample-photo"><div class="photo-mat"><img src="static/images/gallery/cuhk_12004.jpg" alt="CUHK-PEDES test person 12004, original benchmark photograph"></div><figcaption><strong>Person ID 12004</strong><span>train_query/p8848_s17661.jpg</span></figcaption></figure><div class="caption-grid"><article class="caption-card" lang="en"><h3><span>English</span><small>EN</small></h3><p>A man wearing a <mark class="attribute-1">blue and white stripe tank top</mark>, a pair of <mark class="attribute-2">green pants</mark> and a pair of pink shoes.</p></article><article class="caption-card" lang="zh"><h3><span>中文</span><small>ZH</small></h3><p>一个男人穿着<mark class="attribute-1">蓝色和白色条纹的背心</mark>，一条<mark class="attribute-2">绿色的裤子</mark>和一双粉红色的鞋子。</p></article><article class="caption-card" lang="fr"><h3><span>Français</span><small>FR</small></h3><p>Un homme portant un <mark class="attribute-1">tank top à rayures bleues et blanches</mark>, un <mark class="attribute-2">pantalon vert</mark> et des chaussures roses.</p></article><article class="caption-card" lang="de"><h3><span>Deutsch</span><small>DE</small></h3><p>Ein Mann trägt ein <mark class="attribute-1">blau-weiß gestreiftes Tanktop</mark>, eine <mark class="attribute-2">grüne Hose</mark> und rosa Schuhe.</p></article></div></div><div class="sample-panel " id="sample-panel-12007" role="tabpanel" aria-labelledby="sample-tab-12007"><figure class="sample-photo"><div class="photo-mat"><img src="static/images/gallery/cuhk_12007.jpg" alt="CUHK-PEDES test person 12007, original benchmark photograph"></div><figcaption><strong>Person ID 12007</strong><span>train_query/p260_s495.jpg</span></figcaption></figure><div class="caption-grid"><article class="caption-card" lang="en"><h3><span>English</span><small>EN</small></h3><p>The woman wears a <mark class="attribute-1">teal t-shirt</mark>, black pants, and blue tennis shoes. She wears glasses and carries a <mark class="attribute-2">red backpack</mark>.</p></article><article class="caption-card" lang="zh"><h3><span>中文</span><small>ZH</small></h3><p>这位女士穿着一件<mark class="attribute-1">天蓝色的T恤</mark>，黑色裤子和蓝色网球鞋。她戴着眼镜，背着一个<mark class="attribute-2">红色的背包</mark>。</p></article><article class="caption-card" lang="fr"><h3><span>Français</span><small>FR</small></h3><p>La femme porte un <mark class="attribute-1">t-shirt teal</mark>, des pantalons noirs et des chaussures de tennis bleues. Elle porte des lunettes et transporte un <mark class="attribute-2">sac à dos rouge</mark>.</p></article><article class="caption-card" lang="de"><h3><span>Deutsch</span><small>DE</small></h3><p>Die Frau trägt ein <mark class="attribute-1">teal-grünes T-Shirt</mark>, schwarze Hosen und blaue Tennisschuhe. Sie trägt Brille und trägt ein <mark class="attribute-2">rotes Rucksack</mark>.</p></article></div></div><div class="sample-panel " id="sample-panel-12648" role="tabpanel" aria-labelledby="sample-tab-12648"><figure class="sample-photo"><div class="photo-mat"><img src="static/images/gallery/cuhk_12648.jpg" alt="CUHK-PEDES test person 12648, original benchmark photograph"></div><figcaption><strong>Person ID 12648</strong><span>train_query/p6995_s9272.jpg</span></figcaption></figure><div class="caption-grid"><article class="caption-card" lang="en"><h3><span>English</span><small>EN</small></h3><p>A woman wearing a <mark class="attribute-1">pink shirt</mark>, a pair of black pants and a pair of <mark class="attribute-2">white shoes</mark>.</p></article><article class="caption-card" lang="zh"><h3><span>中文</span><small>ZH</small></h3><p>一个女人穿着一件<mark class="attribute-1">粉色的衬衫</mark>、一条黑色的裤子和一双<mark class="attribute-2">白色的鞋子</mark>。</p></article><article class="caption-card" lang="fr"><h3><span>Français</span><small>FR</small></h3><p>Une femme portant une <mark class="attribute-1">chemise rose</mark>, un pantalon noir et des <mark class="attribute-2">chaussures blanches</mark>.</p></article><article class="caption-card" lang="de"><h3><span>Deutsch</span><small>DE</small></h3><p>Eine Frau trägt ein <mark class="attribute-1">rosa Hemd</mark>, ein Paar schwarze Hosen und ein Paar <mark class="attribute-2">weiße Schuhe</mark>.</p></article></div></div><p class="showcase-note">Original images and benchmark wording, including translation choices, are preserved. Color highlights mark corresponding attribute phrases. <a href="https://github.com/Flame-Chasers/ViSeLA/releases/download/v1.0.0/visela_downstream_multilingual_annos.tar.gz">Source: v1.0.0 multilingual annotations</a> · Caption 1 for each image · Images subject to CUHK-PEDES research terms.</p></div></section>
+
+    <section id="benchmarks" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Experiments</p>
+          <h2>Benchmark results</h2>
+          <p class="section-lead">Explore the full multilingual and English-only comparisons, then inspect the pretraining and component ablations. Values are reproduced from <a href="https://arxiv.org/html/2611.15328v1" target="_blank" rel="noopener">arXiv:2611.15328v1, Tables 2–5</a>.</p>
+        </div>
+        <p class="table-note best-note">Bold cells mark each numeric column’s maximum within its comparison group. Pretraining settings remain separate.</p>
+        <div class="tabs" role="tablist" aria-label="Benchmark tables">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="table2">Table 2 · Multilingual</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="table3">Table 3 · English-only</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="table4">Table 4 · Pretraining</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-tab="table5">Table 5 · Components</button>
+        </div>
+
+        <div class="tab-panel active" id="table2" role="tabpanel">
+          <h3>Table 2 · Performance comparison on multilingual TBPR</h3>
+          <div class="benchmark-explorer">
+            <div class="explorer-heading"><div><p class="eyebrow">Interactive benchmark explorer</p><h3>Compare the paper results</h3></div><span class="source-tag">Table 2 · arXiv v1</span></div>
+            <div class="explorer-controls"><fieldset class="dataset-controls"><legend>Benchmark</legend><button type="button" class="active" data-dataset="CUHK-PEDES(M)" aria-pressed="true">CUHK-PEDES(M)</button><button type="button" data-dataset="ICFG-PEDES(M)" aria-pressed="false">ICFG-PEDES(M)</button><button type="button" data-dataset="UFineBench(M)" aria-pressed="false">UFineBench(M)</button></fieldset><label class="pretrain-control">Person-centric pretraining<select id="chart-pretraining"><option value="without">Without pretraining · 5 methods</option><option value="with">With pretraining · 2 reported methods</option></select></label></div>
+            <div class="comparison-charts" aria-live="polite"><div><h4>Avg R@1 <span>(%)</span></h4><div id="chart-r1"></div></div><div><h4>Avg mAP <span>(%)</span></h4><div id="chart-map"></div></div></div>
+            <p class="chart-note" id="chart-note"></p><div class="chart-axis-note">Both bar scales start at 0 and end at 100%. Averages cover English, Chinese, French and German.</div>
+          </div>
+          <div class="table-filter"><label>Table 2 rows<select id="table-dataset-filter"><option value="all">All benchmarks</option><option>CUHK-PEDES(M)</option><option>ICFG-PEDES(M)</option><option>UFineBench(M)</option></select></label><span>Scroll horizontally to inspect every language <span aria-hidden="true">↔</span></span></div>
+          <div class="table-wrap"><table class="academic-table wide-table">
+            <thead><tr><th rowspan="2">Dataset / setting</th><th rowspan="2">Method</th><th colspan="3">English</th><th colspan="3">Chinese</th><th colspan="3">French</th><th colspan="3">German</th><th colspan="3">Avg</th></tr><tr><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th></tr></thead>
+            <tbody>
+              <tr class="group"><td colspan="17">CUHK-PEDES(M) · Without pre-training</td></tr>
+              <tr><td>CUHK-PEDES(M)</td><td>CCLM</td><td>74.68</td><td>93.42</td><td>65.78</td><td>70.83</td><td>92.85</td><td>63.14</td><td>71.17</td><td>92.30</td><td>62.89</td><td>70.19</td><td>92.24</td><td>62.47</td><td>71.72</td><td>92.70</td><td>63.57</td></tr>
+              <tr><td>CUHK-PEDES(M)</td><td>X²-VLM</td><td>76.97</td><td>94.96</td><td>67.86</td><td>74.81</td><td>94.17</td><td>66.00</td><td>75.18</td><td>94.18</td><td>66.17</td><td>74.71</td><td>94.30</td><td>65.73</td><td>75.42</td><td>94.40</td><td>66.44</td></tr>
+              <tr><td>CUHK-PEDES(M)</td><td>CCRK</td><td>70.11</td><td>92.53</td><td>62.10</td><td>68.31</td><td>91.91</td><td>60.69</td><td>68.29</td><td>91.36</td><td>60.33</td><td>67.01</td><td>90.74</td><td>59.54</td><td>68.43</td><td>91.64</td><td>60.67</td></tr>
+              <tr><td>CUHK-PEDES(M)</td><td>Bi-IRRA</td><td class="best">78.82</td><td class="best">95.47</td><td>69.68</td><td class="best">76.43</td><td class="best">94.79</td><td>67.79</td><td>76.46</td><td class="best">94.35</td><td>67.26</td><td>75.57</td><td class="best">94.31</td><td>67.07</td><td>76.82</td><td class="best">94.73</td><td>67.95</td></tr>
+              <tr class="highlight"><td>CUHK-PEDES(M)</td><td>ViSeLA</td><td>78.65</td><td>95.21</td><td class="best">70.33</td><td>76.08</td><td>94.17</td><td class="best">68.30</td><td class="best">76.65</td><td>94.23</td><td class="best">68.35</td><td class="best">75.92</td><td>94.18</td><td class="best">67.87</td><td class="best">76.83</td><td>94.45</td><td class="best">68.71</td></tr>
+              <tr class="group"><td colspan="17">CUHK-PEDES(M) · With pre-training</td></tr>
+              <tr><td>CUHK-PEDES(M)</td><td>Bi-IRRA</td><td class="best">79.43</td><td class="best">95.68</td><td>70.51</td><td>76.55</td><td class="best">94.49</td><td>68.05</td><td>76.60</td><td class="best">94.31</td><td>67.65</td><td>75.79</td><td class="best">94.38</td><td>67.89</td><td>77.09</td><td class="best">94.72</td><td>68.53</td></tr>
+              <tr class="highlight"><td>CUHK-PEDES(M)</td><td>ViSeLA</td><td>79.37</td><td>95.11</td><td class="best">71.68</td><td class="best">77.29</td><td>93.94</td><td class="best">69.72</td><td class="best">77.66</td><td>94.10</td><td class="best">69.71</td><td class="best">77.45</td><td>94.02</td><td class="best">69.53</td><td class="best">77.94</td><td>94.29</td><td class="best">70.16</td></tr>
+              <tr class="group"><td colspan="17">ICFG-PEDES(M) · Without pre-training</td></tr>
+              <tr><td>ICFG-PEDES(M)</td><td>CCLM</td><td>64.14</td><td>85.50</td><td>35.53</td><td>61.83</td><td>83.98</td><td>34.01</td><td>60.95</td><td>83.58</td><td>33.16</td><td>61.42</td><td>83.72</td><td>33.84</td><td>62.09</td><td>84.20</td><td>34.14</td></tr>
+              <tr><td>ICFG-PEDES(M)</td><td>X²-VLM</td><td>68.39</td><td>87.58</td><td>40.57</td><td>66.54</td><td>86.28</td><td>39.13</td><td>65.74</td><td>85.69</td><td>38.59</td><td>66.34</td><td>86.02</td><td>38.77</td><td>66.75</td><td>86.39</td><td>39.27</td></tr>
+              <tr><td>ICFG-PEDES(M)</td><td>CCRK</td><td>60.31</td><td>83.37</td><td>32.32</td><td>57.98</td><td>81.99</td><td>30.91</td><td>57.57</td><td>81.65</td><td>30.20</td><td>56.52</td><td>80.63</td><td>29.28</td><td>58.10</td><td>81.91</td><td>30.68</td></tr>
+              <tr><td>ICFG-PEDES(M)</td><td>Bi-IRRA</td><td>68.53</td><td>87.79</td><td>41.82</td><td>66.79</td><td>86.44</td><td>40.26</td><td>66.90</td><td>86.40</td><td>39.44</td><td>67.05</td><td>86.62</td><td>39.91</td><td>67.32</td><td>86.81</td><td>40.36</td></tr>
+              <tr class="highlight"><td>ICFG-PEDES(M)</td><td>ViSeLA</td><td class="best">70.28</td><td class="best">87.80</td><td class="best">43.57</td><td class="best">68.21</td><td class="best">86.49</td><td class="best">41.97</td><td class="best">67.60</td><td class="best">86.47</td><td class="best">41.45</td><td class="best">68.11</td><td class="best">86.71</td><td class="best">41.79</td><td class="best">68.55</td><td class="best">86.87</td><td class="best">42.20</td></tr>
+              <tr class="group"><td colspan="17">ICFG-PEDES(M) · With pre-training</td></tr>
+              <tr><td>ICFG-PEDES(M)</td><td>Bi-IRRA</td><td>70.63</td><td>88.47</td><td>43.15</td><td>67.81</td><td>86.61</td><td>41.24</td><td>67.54</td><td>86.86</td><td>41.00</td><td>67.51</td><td>86.86</td><td>41.09</td><td>68.37</td><td>87.20</td><td>41.62</td></tr>
+              <tr class="highlight"><td>ICFG-PEDES(M)</td><td>ViSeLA</td><td class="best">71.35</td><td class="best">88.51</td><td class="best">44.83</td><td class="best">69.26</td><td class="best">87.03</td><td class="best">43.37</td><td class="best">68.80</td><td class="best">87.16</td><td class="best">42.55</td><td class="best">69.23</td><td class="best">87.10</td><td class="best">43.02</td><td class="best">69.66</td><td class="best">87.45</td><td class="best">43.45</td></tr>
+              <tr class="group"><td colspan="17">UFineBench(M) · Without pre-training</td></tr>
+              <tr><td>UFineBench(M)</td><td>CCLM</td><td>85.86</td><td>96.62</td><td>84.19</td><td>84.98</td><td>96.44</td><td>83.37</td><td>83.58</td><td>95.84</td><td>81.80</td><td>83.42</td><td>95.77</td><td>81.49</td><td>84.46</td><td>96.17</td><td>82.71</td></tr>
+              <tr><td>UFineBench(M)</td><td>X²-VLM</td><td>89.32</td><td>98.02</td><td>87.82</td><td>88.20</td><td>97.90</td><td>87.12</td><td>87.98</td><td>97.39</td><td>86.21</td><td>86.86</td><td>97.29</td><td>85.52</td><td>88.09</td><td>97.65</td><td>86.67</td></tr>
+              <tr><td>UFineBench(M)</td><td>CCRK</td><td>81.06</td><td>95.14</td><td>79.21</td><td>79.58</td><td>94.49</td><td>77.98</td><td>78.61</td><td>94.20</td><td>76.84</td><td>77.63</td><td>93.98</td><td>75.87</td><td>79.22</td><td>94.45</td><td>77.48</td></tr>
+              <tr><td>UFineBench(M)</td><td>Bi-IRRA</td><td>90.45</td><td>98.18</td><td>89.66</td><td>89.98</td><td class="best">98.05</td><td>89.22</td><td>89.30</td><td>97.73</td><td>88.32</td><td>89.39</td><td class="best">97.75</td><td>88.02</td><td>89.78</td><td>97.93</td><td>88.81</td></tr>
+              <tr class="highlight"><td>UFineBench(M)</td><td>ViSeLA</td><td class="best">91.45</td><td class="best">98.19</td><td class="best">90.18</td><td class="best">90.41</td><td class="best">98.05</td><td class="best">89.34</td><td class="best">89.97</td><td class="best">97.89</td><td class="best">88.87</td><td class="best">89.87</td><td>97.66</td><td class="best">88.61</td><td class="best">90.42</td><td class="best">97.95</td><td class="best">89.25</td></tr>
+              <tr class="group"><td colspan="17">UFineBench(M) · With pre-training</td></tr>
+              <tr><td>UFineBench(M)</td><td>Bi-IRRA</td><td>91.26</td><td>98.26</td><td>90.01</td><td>90.67</td><td>98.13</td><td>89.78</td><td>89.93</td><td>97.88</td><td>89.03</td><td>89.34</td><td>97.92</td><td>88.32</td><td>90.30</td><td>98.05</td><td>89.29</td></tr>
+              <tr class="highlight"><td>UFineBench(M)</td><td>ViSeLA</td><td class="best">92.27</td><td class="best">98.35</td><td class="best">91.34</td><td class="best">91.55</td><td class="best">98.20</td><td class="best">90.60</td><td class="best">91.17</td><td class="best">98.09</td><td class="best">90.20</td><td class="best">91.10</td><td class="best">97.99</td><td class="best">90.08</td><td class="best">91.52</td><td class="best">98.16</td><td class="best">90.56</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="tab-panel" id="table3" role="tabpanel">
+          <h3>Table 3 · Performance comparison on English TBPR</h3>
+          <div class="table-wrap"><table class="academic-table wide-table">
+            <thead><tr><th rowspan="2">Method</th><th colspan="4">CUHK-PEDES</th><th colspan="4">ICFG-PEDES</th><th colspan="4">UFineBench</th></tr><tr><th>R@1</th><th>R@5</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@5</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@5</th><th>R@10</th><th>mAP</th></tr></thead>
+            <tbody>
+              <tr class="group"><td colspan="13">Without large-scale person-centric pretraining</td></tr>
+              <tr><td>IRRA</td><td>73.38</td><td>89.93</td><td>93.71</td><td>66.13</td><td>63.46</td><td>80.25</td><td>85.82</td><td>38.06</td><td>83.53</td><td>92.94</td><td>95.95</td><td>82.79</td></tr>
+              <tr><td>RaSa</td><td>76.51</td><td>90.29</td><td>94.25</td><td>69.38</td><td>65.28</td><td>80.40</td><td>85.12</td><td>41.29</td><td>86.13</td><td>94.55</td><td>96.73</td><td>84.17</td></tr>
+              <tr><td>TBPS-CLIP</td><td>73.54</td><td>88.19</td><td>92.35</td><td>65.38</td><td>65.05</td><td>80.34</td><td>85.47</td><td>39.83</td><td>76.21</td><td>88.92</td><td>93.09</td><td>75.07</td></tr>
+              <tr><td>CFAM</td><td>75.60</td><td>90.53</td><td>94.36</td><td>67.27</td><td>65.38</td><td>81.17</td><td>86.35</td><td>39.42</td><td>88.51</td><td>95.58</td><td>97.49</td><td>87.09</td></tr>
+              <tr><td>RDE</td><td>75.94</td><td>90.14</td><td>94.12</td><td>67.56</td><td>67.68</td><td class="best">82.47</td><td class="best">87.36</td><td>40.06</td><td>85.31</td><td>94.15</td><td>96.72</td><td>84.05</td></tr>
+              <tr><td>TAG-CLIP</td><td>74.38</td><td>88.30</td><td>92.59</td><td>67.18</td><td>66.78</td><td>81.36</td><td>86.23</td><td class="best">43.60</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+              <tr class="highlight"><td>ViSeLA</td><td class="best">77.62</td><td class="best">91.26</td><td class="best">95.00</td><td class="best">69.46</td><td class="best">67.94</td><td>81.99</td><td>86.79</td><td>41.72</td><td class="best">90.10</td><td class="best">96.34</td><td class="best">97.85</td><td class="best">88.76</td></tr>
+              <tr class="group"><td colspan="13">With large-scale person-centric pretraining</td></tr>
+              <tr><td>PLIP</td><td>75.36</td><td>90.86</td><td>94.87</td><td>-</td><td>66.17</td><td>83.37</td><td class="best">88.94</td><td>-</td><td>78.89</td><td>91.02</td><td>94.65</td><td>76.89</td></tr>
+              <tr><td>APTM</td><td>76.53</td><td>90.04</td><td>94.15</td><td>66.91</td><td>68.51</td><td>82.99</td><td>87.56</td><td>41.22</td><td>87.59</td><td>95.42</td><td>97.22</td><td>85.75</td></tr>
+              <tr><td>AUL</td><td>77.23</td><td>90.43</td><td>94.41</td><td>-</td><td>69.16</td><td>83.32</td><td>88.37</td><td>-</td><td>84.60</td><td>94.28</td><td>96.69</td><td>83.06</td></tr>
+              <tr><td>MLLM+IRRA</td><td>76.82</td><td>91.16</td><td>94.46</td><td>69.55</td><td>67.05</td><td>82.16</td><td>87.33</td><td>41.51</td><td>89.13</td><td>96.10</td><td>97.90</td><td>88.38</td></tr>
+              <tr><td>HAM</td><td>77.99</td><td>91.34</td><td>95.03</td><td>69.72</td><td>69.95</td><td class="best">83.88</td><td>88.39</td><td>42.72</td><td>90.94</td><td>96.77</td><td>98.24</td><td>90.13</td></tr>
+              <tr><td>CAMeL</td><td>77.24</td><td>91.80</td><td>95.16</td><td>68.32</td><td>68.70</td><td>83.11</td><td>88.32</td><td>41.58</td><td>78.86</td><td>92.79</td><td>96.17</td><td>78.87</td></tr>
+              <tr><td>MRA</td><td>77.21</td><td>90.66</td><td>94.46</td><td>68.50</td><td>68.93</td><td>83.46</td><td>88.07</td><td>41.38</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+              <tr class="highlight"><td>ViSeLA</td><td class="best">79.42</td><td class="best">92.11</td><td class="best">95.48</td><td class="best">71.53</td><td class="best">70.53</td><td>83.52</td><td>88.10</td><td class="best">44.65</td><td class="best">91.65</td><td class="best">97.00</td><td class="best">98.26</td><td class="best">90.83</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="tab-panel" id="table4" role="tabpanel">
+          <h3>Table 4 · Ablation study on pretraining datasets</h3>
+          <div class="table-wrap"><table class="academic-table wide-table">
+            <thead><tr><th rowspan="2">Method</th><th rowspan="2">Pretraining dataset</th><th colspan="3">English</th><th colspan="3">Chinese</th><th colspan="3">French</th><th colspan="3">German</th><th colspan="3">Avg</th></tr><tr><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th><th>R@1</th><th>R@10</th><th>mAP</th></tr></thead>
+            <tbody>
+              <tr><td rowspan="3">Bi-IRRA</td><td>-</td><td>78.82</td><td>95.47</td><td>69.68</td><td>76.43</td><td class="best">94.79</td><td>67.79</td><td>76.46</td><td>94.35</td><td>67.26</td><td>75.57</td><td>94.31</td><td>67.07</td><td>76.82</td><td>94.73</td><td>67.95</td></tr>
+              <tr><td>LUPerson-M</td><td>79.43</td><td class="best">95.68</td><td>70.51</td><td>76.55</td><td>94.49</td><td>68.05</td><td>76.60</td><td>94.31</td><td>67.65</td><td>75.79</td><td>94.38</td><td>67.89</td><td>77.09</td><td>94.72</td><td>68.53</td></tr>
+              <tr><td>MultiPedes</td><td class="best">79.64</td><td>95.55</td><td>70.60</td><td>76.86</td><td>94.57</td><td>68.56</td><td>76.77</td><td class="best">94.54</td><td>68.38</td><td>76.68</td><td class="best">94.57</td><td>68.05</td><td>77.49</td><td class="best">94.81</td><td>68.90</td></tr>
+              <tr><td rowspan="3">ViSeLA</td><td>-</td><td>78.65</td><td>95.21</td><td>70.33</td><td>76.08</td><td>94.17</td><td>68.30</td><td>76.65</td><td>94.23</td><td>68.35</td><td>75.92</td><td>94.18</td><td>67.87</td><td>76.83</td><td>94.45</td><td>68.71</td></tr>
+              <tr><td>LUPerson-M</td><td>78.95</td><td>95.13</td><td>70.76</td><td>76.36</td><td>94.20</td><td>68.57</td><td>76.89</td><td>94.22</td><td>68.54</td><td>76.23</td><td>93.86</td><td>68.41</td><td>77.11</td><td>94.35</td><td>69.07</td></tr>
+              <tr class="highlight"><td>MultiPedes</td><td>79.37</td><td>95.11</td><td class="best">71.68</td><td class="best">77.29</td><td>93.94</td><td class="best">69.72</td><td class="best">77.66</td><td>94.10</td><td class="best">69.71</td><td class="best">77.45</td><td>94.02</td><td class="best">69.53</td><td class="best">77.94</td><td>94.29</td><td class="best">70.16</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="tab-panel" id="table5" role="tabpanel">
+          <h3>Table 5 · Ablation study on ViSeLA components</h3>
+          <div class="table-wrap"><table class="academic-table">
+            <thead><tr><th colspan="2"></th><th colspan="3">Se-L</th><th colspan="4"></th></tr><tr><th>No.</th><th>Vi-A</th><th>S-MoE</th><th>V-MoE</th><th>L-MoE</th><th>R@1</th><th>R@5</th><th>R@10</th><th>mAP</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td></td><td>✓</td><td></td><td></td><td>77.67</td><td>90.97</td><td>94.39</td><td>69.54</td></tr>
+              <tr><td>2</td><td>✓</td><td></td><td></td><td></td><td>77.21</td><td>90.73</td><td>94.20</td><td>69.56</td></tr>
+              <tr><td>3</td><td>✓</td><td></td><td></td><td>✓</td><td>77.49</td><td class="best">91.00</td><td>94.36</td><td>69.78</td></tr>
+              <tr><td>4</td><td>✓</td><td></td><td>✓</td><td></td><td>77.37</td><td>90.91</td><td class="best">94.42</td><td>69.61</td></tr>
+              <tr class="highlight"><td>5</td><td>✓</td><td>✓</td><td></td><td></td><td class="best">77.94</td><td>90.94</td><td>94.29</td><td class="best">70.16</td></tr>
+            </tbody>
+          </table></div>
+          <p class="table-note">S-MoE, V-MoE, and L-MoE denote semantic-aware, vanilla, and language-aware MoE, respectively. Results are averaged over CUHK-PEDES.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section-header"><p class="eyebrow">Reproduction</p><h2>Quick Start</h2><p class="section-lead">The commands below follow the repository workflow. The CPU dry run uses randomly initialized weights for pipeline smoke testing.</p></div>
+        <div class="cli-tabs" role="tablist" aria-label="Quick Start commands">
+          <button class="cli-tab active" type="button" data-cli="setup" role="tab" aria-selected="true">Setup</button>
+          <button class="cli-tab" type="button" data-cli="dataset" role="tab" aria-selected="false">MultiPedes conversion</button>
+          <button class="cli-tab" type="button" data-cli="train" role="tab" aria-selected="false">Training</button>
+        </div>
+        <div class="code-panel active" id="cli-setup"><div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="cmd-setup">Copy</button></div><pre id="cmd-setup"><code>git clone https://github.com/Flame-Chasers/ViSeLA.git
+cd ViSeLA
+conda env create -f environment_tbps_py310.yml
+conda activate tbps_py310
+
+# CPU pipeline smoke test with randomly initialized weights
+python tools/demo_retrieval.py --dry-run --top-k 3
+
+# Retrieval demo with a released checkpoint
+python tools/demo_retrieval.py \
+  --checkpoint /path/to/visela_cuhk_pedes_baseline_router.pth \
+  --text-encoder FacebookAI/xlm-roberta-base \
+  --top-k 3</code></pre></div>
+        <div class="code-panel" id="cli-dataset"><div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="cmd-dataset">Copy</button></div><pre id="cmd-dataset"><code>python scripts/convert_multipedes_parquet.py \
+  --parquet-dir /path/to/multipedes_parquet \
+  --image-root /path/to/images \
+  --output-dir /path/to/multipedes_jsonl</code></pre></div>
+        <div class="code-panel" id="cli-train"><div class="code-head"><span>bash</span><button class="copy-btn" type="button" data-copy-target="cmd-train">Copy</button></div><pre id="cmd-train"><code># Pretrain on MultiPedes (4 GPUs)
+cp config/examples/pretrain_multipedes.yaml local_pretrain_multipedes.yaml
+torchrun --nproc_per_node=4 Pretrain.py \
+  --config local_pretrain_multipedes.yaml \
+  --checkpoint /path/to/cclm_x2vlm_base.th \
+  --output_dir output/pretrain/visela \
+  --epoch 2
+
+# Fine-tune on CUHK-PEDES(M)
+cp config/examples/visela_cuhk_pedes.yaml local_visela_cuhk_pedes.yaml
+torchrun --nproc_per_node=4 main.py --config local_visela_cuhk_pedes.yaml
+
+# Evaluate a checkpoint
+python main.py --config local_visela_cuhk_pedes.yaml --eval-only --resume /path/to/checkpoint.pth</code></pre></div>
+      </div>
+    </section>
+
+    <section id="citation" class="section section-alt">
+      <div class="container citation-block">
+        <div class="section-header"><p class="eyebrow">Citation</p><h2>BibTeX</h2></div>
+        <div class="code-panel active"><div class="code-head"><span>bibtex</span><button class="copy-btn" type="button" data-copy-target="bibtex">Copy</button></div><pre id="bibtex"><code>@inproceedings{zhou2026visela,
+  title={Vision-Grounded Semantic Learning and Alignment for Scalable Multilingual Text-Based Person Retrieval},
+  author={Zhou, Xinyu and Li, Fan and Chen, Shasha and Cao, Min and Ahmat, Ahtamjan and Zhu, Qiaoming and Ye, Mang},
+  booktitle={Proceedings of the 34th ACM International Conference on Multimedia (MM '26)},
+  year={2026},
+  doi={10.1145/3767308.3836472},
+  url={https://arxiv.org/abs/2611.15328},
+  note={Oral Presentation, Outstanding Paper Award}
+}</code></pre></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-inner"><span>ViSeLA · ACM Multimedia 2026</span><a href="https://arxiv.org/abs/2611.15328" target="_blank" rel="noopener">arXiv:2611.15328</a></div></footer>
+
+  <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged paper figure"><div class="lightbox-inner"><button class="lightbox-close" type="button" aria-label="Close">×</button><img id="lightbox-image" alt=""><p id="lightbox-caption"></p></div></div>
+  <script src="static/js/main.js"></script>
+</body>
+</html>

@@ -7,14 +7,13 @@ from datetime import datetime, timedelta
 import numpy as np
 import torch
 import json
-from misc.build import load_checkpoint, cosine_scheduler, build_optimizer
+from misc.build import cosine_scheduler, build_optimizer
 from misc.data import build_pedes_data
 from misc.eval import cclm_test, metric_eval, save_query_artifact
 from misc.utils import parse_config, init_distributed_mode, set_seed, is_master, is_using_distributed, \
     AverageMeter
-# from model.tbps_model import clip_vitb
 from transformers import XLMRobertaTokenizer
-from misc.cclm_utils import get_rank, is_main_process
+from misc.cclm_utils import is_main_process
 
 # ---------------------------------------------------------------------------
 # Optional environment variables (the legacy ``MMTBPR_*`` prefix is still accepted):
@@ -40,7 +39,7 @@ def get_project_env(name: str, default=None):
 def convert_models_to_fp32(model):
     for p in model.parameters():
         p.data = p.data.float()
-        if p.grad:
+        if p.grad is not None:
             p.grad.data = p.grad.data.float()
 
 
@@ -134,6 +133,7 @@ def evaluate_model(model, tokenizer, dataloader, config, epoch_label=None):
                         method=method,
                         seed=seed,
                         language=lan,
+                        identifier=epoch_label,
                     )
                     print(f"Saved query artifact: {artifact_path}")
 
@@ -191,6 +191,10 @@ def sync_loaded_model_from_rank0(model, config, load_method: str):
     torch.distributed.barrier()
 
 
+def move_batch_to_device(batch, device):
+    return tuple(value.to(device, non_blocking=True) if torch.is_tensor(value) else value for value in batch)
+
+
 def run(config):
     print(config)
 
@@ -210,11 +214,6 @@ def run(config):
         "loss_aux": AverageMeter(),
         "precision": AverageMeter(),
     }
-
-    best_rank_1 = 0.0
-    best_epoch = 0
-    best_rank_1_tl = 0.0
-    best_epoch_tl = 0
 
     from models.model_retrieval import ViSeLA
     model = ViSeLA(config=config, num_classes=num_classes)
@@ -245,8 +244,7 @@ def run(config):
             scale = min(1.0, float(epoch_idx + 1) / div_warmup_epochs)
         else:
             scale = 1.0
-        # Works for both DDP-wrapped and plain models
-        refiner = model.module.refiner if hasattr(model, 'module') else model.refiner
+        refiner = unwrap_model(model).refiner
         if refiner is None:
             return
         ref_cfg = refiner.config
@@ -255,9 +253,9 @@ def run(config):
 
     # train
     it = 0
-    scaler = torch.cuda.amp.GradScaler()
+    use_amp = torch.device(config.device).type == 'cuda'
+    scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
     epoch_times = []  # per-epoch wall time, used for the ETA estimate
-    training_start_time = time.time()
     eval_epochs = parse_epoch_list(get_project_env('EVAL_EPOCHS', ''))
     save_epoch_checkpoints = get_project_env('SAVE_EPOCH_CHECKPOINTS', '').lower() in {'1', 'true', 'yes'}
     epoch_eval_records = []
@@ -279,11 +277,12 @@ def run(config):
         model.train()
 
         for i, batch in enumerate(train_loader):
+            batch = move_batch_to_device(batch, config.device)
             for param_group in optimizer.param_groups:
                 param_group['lr'] = lr_schedule[it] * param_group['ratio']
 
-            with torch.autocast(device_type='cuda'):
-                (image, text_ids, text_atts, text_ids_masked, masked_pos, masked_ids, idx, lang_ids) = None, None, None, None, None, None, None, None
+            with torch.autocast(device_type='cuda' if use_amp else 'cpu', enabled=use_amp):
+                text_ids_masked = masked_pos = masked_ids = None
 
                 if config.mlm.is_mlm:
                     (image, text_ids, text_atts, text_ids_masked, masked_pos, masked_ids, idx, lang_ids) = batch
@@ -291,7 +290,7 @@ def run(config):
                     image, text_ids, text_atts, idx, lang_ids = batch
                 ret = model(image, text_ids, text_atts, text_ids_masked=text_ids_masked, masked_pos=masked_pos, masked_ids=masked_ids, idx=idx, lang_ids=lang_ids)
 
-                loss = sum([v for k, v in ret.items() if "loss" in k])
+                loss = sum(v for k, v in ret.items() if "loss" in k)
 
             batch_size = image.shape[0]
             meters['loss'].update(loss.item(), batch_size)
@@ -370,16 +369,13 @@ def run(config):
 
     save_checkpoint(model, optimizer, config, 'checkpoint.pth')
 
-    # print(f"{sl} best Acc@1: {best_rank_1} at epoch {best_epoch + 1}")
-    # print(f"{tl} best Acc@1: {best_rank_1_tl} at epoch {best_epoch_tl + 1}")
-
 
 def run_eval_only(config):
     print(config)
 
-    dataloader = build_pedes_data(config)
-    train_loader = dataloader['train_loader']
-    num_classes = len(train_loader.dataset.person2text)
+    use_id = bool(config.get('id', {}).get('use_id', False))
+    dataloader = build_pedes_data(config, include_train=use_id)
+    num_classes = len(dataloader['train_loader'].dataset.person2text) if use_id else 0
 
     from models.model_retrieval import ViSeLA
     model = ViSeLA(config=config, num_classes=num_classes)
@@ -420,11 +416,6 @@ if __name__ == '__main__':
     if seed_override:
         config.misc.seed = int(seed_override)
 
-    # ========================================================================
-    # Run name: read from the environment and create a dedicated sub-directory
-    # ========================================================================
-    # When VISELA_RUN_NAME is set, checkpoints are saved under that sub-directory
-    # so that different runs get independent, easy-to-trace checkpoint folders.
     run_name = get_project_env('RUN_NAME')
     if run_name:
         # Sanitize the run name: keep only safe characters to prevent path traversal

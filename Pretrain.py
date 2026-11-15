@@ -50,12 +50,20 @@ def reinit_scheduler_properties_mysched(optimizer: Optimizer, scheduler, cfg) ->
 
 def run_image_iter(model, image_batch, optimizer, accelerator, metric_logger, device, config,
                    ret_match_loss=True, return_loss_only=False):
-    image, batch = image_batch[0].to(device, non_blocking=True), [t.to(device) if t is not None else None for t in image_batch[1:]]
-    text_ids, text_atts, text_ids_masked, masked_pos, masked_ids, idx = batch
+    image = image_batch[0].to(device, non_blocking=True)
+    batch = [t.to(device) if t is not None else None for t in image_batch[1:]]
+    if len(batch) == 7:
+        text_ids, text_atts, text_ids_masked, masked_pos, masked_ids, idx, lang_ids = batch
+    elif len(batch) == 6:
+        text_ids, text_atts, text_ids_masked, masked_pos, masked_ids, idx = batch
+        lang_ids = None
+    else:
+        raise ValueError(f"Unexpected pretrain batch length: {len(image_batch)} (expected 7 or 8 elements)")
 
     with accelerator.autocast_context():
         loss = model(image, text_ids, text_atts, text_ids_masked=text_ids_masked,
-                     masked_pos=masked_pos, masked_ids=masked_ids, ret_match_loss=ret_match_loss, idx=idx)
+                     masked_pos=masked_pos, masked_ids=masked_ids, ret_match_loss=ret_match_loss,
+                     idx=idx, lang_ids=lang_ids)
 
     if return_loss_only:
         return loss
@@ -82,7 +90,7 @@ def run_image_iter(model, image_batch, optimizer, accelerator, metric_logger, de
         metric_logger.update(loss_refine=loss['loss_refine'].item())
 
 
-def train(model, image_loader, optimizer, epoch_info, device, scheduler, config, accelerator, checkpointer):
+def train(model, image_loader, optimizer, epoch_info, device, scheduler, config, accelerator, checkpointer, output_dir='output/pretrain'):
     model.train()
     start_epoch, max_epoch = epoch_info
     metric_logger = utils.MetricLogger(delimiter="  ")
@@ -129,7 +137,8 @@ def train(model, image_loader, optimizer, epoch_info, device, scheduler, config,
                              'epoch': current_epoch,
                              }
 
-                with open("log.txt", "a") as f:
+                log_path = "log.txt" if str(output_dir).startswith("hdfs") else os.path.join(output_dir, "log.txt")
+                with open(log_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(log_stats) + "\n")
 
                 if ((current_epoch+1) % config['ckpt_frequent'] == 0) or (current_epoch+1 == config['schedular']['epochs']):
@@ -143,9 +152,11 @@ def train(model, image_loader, optimizer, epoch_info, device, scheduler, config,
                     }
                     checkpointer.save_checkpoint(model_state=save_obj,
                                                  epoch=current_epoch,
-                                                 training_states=optimizer.state_dict())
+                                                 training_states={'optimizer': optimizer.state_dict(),
+                                                              'scheduler': scheduler.state_dict()})
 
-            dist.barrier()
+            if utils.is_dist_avail_and_initialized():
+                dist.barrier()
 
         if (global_step+1) % config['ckpt_frequent_step'] == 0:
             if utils.is_main_process():
@@ -160,9 +171,11 @@ def train(model, image_loader, optimizer, epoch_info, device, scheduler, config,
 
                 checkpointer.save_checkpoint(model_state=save_obj,
                                              epoch=current_epoch, step=global_step,
-                                             training_states=optimizer.state_dict())
+                                             training_states={'optimizer': optimizer.state_dict(),
+                                                              'scheduler': scheduler.state_dict()})
 
-            dist.barrier()
+            if utils.is_dist_avail_and_initialized():
+                dist.barrier()
 
         if config['schedular'].get('num_training_steps', False) and (global_step+1 >= config['schedular']['num_training_steps']):
             break
@@ -208,7 +221,9 @@ def main(args, config):
 
     from models.model_pretrain import XVLMPretrain
 
-    if os.path.exists(args.checkpoint):
+    if args.resume:
+        model = XVLMPretrain(config=config, load_vision_params=False, load_text_params=False, pretraining=False)
+    elif os.path.exists(args.checkpoint):
         model = XVLMPretrain(config=config, load_vision_params=False, load_text_params=False, pretraining=False)
         model.load_pretrained(args.checkpoint, config, is_domain_pretrain=True)
     else:
@@ -244,28 +259,24 @@ def main(args, config):
     max_epoch = config['schedular']['epochs']
 
     if args.resume:
-        training_state_path = os.path.join(args.output_dir, 'training_state_latest.th')
-        if os.path.exists(training_state_path):
-            print(f"### Resuming from {training_state_path}", flush=True)
-            training_state = torch.load(training_state_path, map_location='cpu')
-            optimizer.load_state_dict(training_state)
-            start_epoch = training_state.get('epoch', 0) + 1
-            total_steps_done = start_epoch * arg_sche['step_per_epoch']
-            for _ in range(total_steps_done):
-                lr_scheduler.step()
-            print(f"### Resumed at epoch {start_epoch}, scheduler advanced {total_steps_done} steps", flush=True)
-        else:
-            print(f"### No training state found at {training_state_path}, starting from scratch", flush=True)
+        start_epoch = checkpointer.restore_checkpoint(
+            model, optimizer, lr_scheduler, step_per_epoch=arg_sche['step_per_epoch'])
+        print(f"Resumed model and training state at epoch {start_epoch}", flush=True)
 
     epoch_info = (start_epoch, max_epoch)
 
     print("Start training", flush=True)
-    train(model, image_loader, optimizer, epoch_info, device, lr_scheduler, config, accelerator, checkpointer)
-    dist.barrier()
+    train(model, image_loader, optimizer, epoch_info, device, lr_scheduler, config, accelerator, checkpointer,
+          output_dir=args.output_dir)
+    if utils.is_dist_avail_and_initialized():
+        dist.barrier()
 
-    if utils.is_main_process():
-        os.system("cat log.txt")
-        hcopy('log.txt', args.output_dir)
+    log_path = "log.txt" if str(args.output_dir).startswith("hdfs") else os.path.join(args.output_dir, "log.txt")
+    if utils.is_main_process() and os.path.exists(log_path):
+        with open(log_path, "r", encoding="utf-8") as f:
+            sys.stdout.write(f.read())
+        if str(args.output_dir).startswith("hdfs"):
+            hcopy(log_path, args.output_dir)
 
     total_time = time.time() - start_time
     total_time_str = str(datetime.timedelta(seconds=int(total_time)))
@@ -275,22 +286,36 @@ def main(args, config):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--config', type=str, required=True)
-    parser.add_argument('--checkpoint', type=str, default='')
-    parser.add_argument('--output_dir', type=str, default='output/pretrain')
-    parser.add_argument('--seed', default=42, type=int)
-    parser.add_argument('--epoch', default=-1, type=int)
-    parser.add_argument('--device', default='cuda')
-    parser.add_argument('--distributed', action='store_false')
+    parser = argparse.ArgumentParser(
+        description='ViSeLA multilingual vision-language pretraining on MultiPedes'
+    )
+    parser.add_argument('--config', type=str, required=True,
+                        help='path to the pretraining YAML config (e.g. config/examples/pretrain_multipedes.yaml)')
+    parser.add_argument('--checkpoint', type=str, default='',
+                        help='path to initialization checkpoint (e.g. cclm_x2vlm_base.th)')
+    parser.add_argument('--output_dir', type=str, default='output/pretrain',
+                        help='directory where epoch/step checkpoints and logs are saved (default: output/pretrain)')
+    parser.add_argument('--seed', default=42, type=int,
+                        help='base random seed (offset by process rank; default: 42)')
+    parser.add_argument('--epoch', default=-1, type=int,
+                        help='override schedular.epochs in config when > 0')
+    parser.add_argument('--device', default='cuda',
+                        help='target device (default: cuda)')
+    parser.add_argument('--distributed', action='store_false',
+                        help='legacy flag retained for X2-VLM CLI compatibility; distributed mode is detected automatically from RANK/WORLD_SIZE/SLURM_PROCID')
     parser.add_argument('--world_size', default=1, type=int, help='number of distributed processes')
     parser.add_argument('--dist_url', default='env://', help='url used to set up distributed training')
-    parser.add_argument('--override_cfg', default="", type=str, help="Use ; to separate keys")
+    parser.add_argument('--override_cfg', default="", type=str,
+                        help='semicolon-separated config overrides, e.g. "routing_temp:0.85;num_of_experts:4"')
     parser.add_argument('--local_rank', default=-1, type=int, help='local rank for distributed training')
-    parser.add_argument('--resume', action='store_true', help='resume training from latest checkpoint')
+    parser.add_argument('--resume', action='store_true',
+                        help='resume model, optimizer and scheduler from the latest saved epoch in --output-dir')
     args = parser.parse_args()
 
-    with open(args.config, 'r') as f:
+    if not os.path.exists(args.config):
+        raise FileNotFoundError(f"Pretraining config file not found: {args.config}")
+
+    with open(args.config, 'r', encoding='utf-8') as f:
         config = yaml.safe_load(f)
     utils.update_config(config, args.override_cfg)
     if utils.is_main_process():
@@ -298,8 +323,14 @@ if __name__ == '__main__':
 
     hmkdir(args.output_dir)
 
-    yaml.dump(config, open('config.yaml', 'w'))
-    hcopy('config.yaml', args.output_dir)
+    if utils.is_main_process():
+        if str(args.output_dir).startswith("hdfs"):
+            with open('config.yaml', 'w', encoding='utf-8') as f:
+                yaml.safe_dump(config, f)
+            hcopy('config.yaml', args.output_dir)
+        else:
+            with open(os.path.join(args.output_dir, 'config.yaml'), 'w', encoding='utf-8') as f:
+                yaml.safe_dump(config, f)
 
     config = EasyDict(config)
     main(args, config)

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Releases (Checkpoints, MultiPedes & Downstream Annotations)
+    url: https://github.com/Flame-Chasers/ViSeLA/releases/tag/v1.0.0
+    about: Download v1.0.0 model weights, MultiPedes 10M shards, and multilingual annotations.
+  - name: Paper (ACM MM 2026 Outstanding Paper / arXiv:2611.15328)
+    url: https://arxiv.org/abs/2611.15328
+    about: Read technical details of ViSeLA (Se-L + Vi-A) and the MultiPedes dataset pipeline.

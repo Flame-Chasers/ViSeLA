@@ -94,12 +94,9 @@ copies of the license texts are distributed in [licenses/](licenses/).
 
 - Upstream: https://github.com/Flame-Chasers/Bi-IRRA
 - License evidence: the upstream [README License section](https://github.com/Flame-Chasers/Bi-IRRA/blob/76c6c23cfa7d40ca0a28d6bcfd1c43c4c1e3344a/README.md#license)
-  declares the MIT License. Both the local checkout at
-  `e3b7a144597bb20f6893399af8521622a4d41ae5` and the linked upstream revision lack
-  a standalone license file and a project-wide copyright notice.
+  declares the MIT License. The linked revision has no standalone license file.
 - The [standard MIT permission and disclaimer text](licenses/MIT-permission-text.txt)
-  is included for that declaration; it is not an upstream license file, and no
-  missing copyright holder or year has been invented.
+  accompanies the upstream README license declaration.
 - Usage: the multilingual training/evaluation loop in `main.py`, the data pipeline in
   `misc/build.py`, `misc/caption_dataset.py`, `misc/data.py`, `misc/eval.py`,
   `misc/utils.py`, and the multilingual annotation format (`train_reid_{lang}.json`) follow
@@ -115,13 +112,26 @@ copies of the license texts are distributed in [licenses/](licenses/).
   project-wide copyright notice. The
   [standard MIT permission and disclaimer text](licenses/MIT-permission-text.txt)
   is included for this declaration as well.
-- This attribution records TBPS-CLIP's own README declaration; it does not infer
-  permission from Bi-IRRA's license. Upstream third-party portions retain their
-  respective terms.
+- Upstream third-party portions retain their respective terms.
 
 ## Pretrained Weights and Datasets
 
-Pretrained weights and datasets referenced in the README (`xlm-roberta-base`,
-CCLM-X2VLM, BEiT-2, CUHK-PEDES, ICFG-PEDES, RSTPReid, UFineBench, and the `facebook/m2m100_418M`
-translation model used by `tools/offline_code_switch.py`) are not redistributed here and are
-subject to their own licenses and terms of use.
+Upstream pretrained weights referenced in the README (`xlm-roberta-base`,
+CCLM-X2VLM, BEiT-2, and the `facebook/m2m100_418M` translation model) are obtained
+separately and remain subject to their own licenses and terms of use.
+
+The complete CUHK-PEDES, ICFG-PEDES, RSTPReid, and UFineBench benchmark image
+datasets are not redistributed in this repository. `examples/demo_gallery/`
+and the documentation include a small number of benchmark sample photographs
+for functional demonstrations. These samples remain subject to the original
+datasets' academic research terms. Obtain the full datasets from their original
+providers and follow those terms.
+
+## Paper Figures
+
+The PNG figures in [assets/](assets/) are rendered from the original figure PDFs
+in the source of [arXiv:2611.15328v1](https://arxiv.org/abs/2611.15328v1),
+by Xinyu Zhou, Fan Li, Shasha Chen, Min Cao, Ahtamjan Ahmat, Qiaoming Zhu,
+and Mang Ye. The paper is distributed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The figures retain
+their paper license; the repository's MIT license covers its original code.

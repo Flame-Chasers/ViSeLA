@@ -511,7 +511,10 @@ def beit_giant_patch14_224(**kwargs):
 
 def load_pretrained_beit2(model, ckpt_rpath):
     print("Load BEIT-V2 ckpt from %s" % ckpt_rpath)
-    checkpoint = torch.load(ckpt_rpath, map_location='cpu')
+    try:
+        checkpoint = torch.load(ckpt_rpath, map_location='cpu', weights_only=False)
+    except TypeError:
+        checkpoint = torch.load(ckpt_rpath, map_location='cpu')
 
     args_model_key = 'model|module'
     args_model_prefix = ''
@@ -605,9 +608,9 @@ def load_pretrained_beit2(model, ckpt_rpath):
 
                 for i in range(num_attn_heads):
                     z = rel_pos_bias[:, i].view(src_size, src_size).float().numpy()
-                    f = interpolate.interp2d(x, y, z, kind='cubic')
+                    f = interpolate.RectBivariateSpline(x, y, z.T, kx=3, ky=3)
                     all_rel_pos_bias.append(
-                        torch.Tensor(f(dx, dy)).contiguous().view(-1, 1).to(rel_pos_bias.device))
+                        torch.Tensor(f(dx, dy).T).contiguous().view(-1, 1).to(rel_pos_bias.device))
 
                 rel_pos_bias = torch.cat(all_rel_pos_bias, dim=-1)
 
@@ -758,9 +761,9 @@ def interpolate_pos_embed(model, checkpoint_model):
 
                 for i in range(num_attn_heads):
                     z = rel_pos_bias[:, i].view(src_size, src_size).float().numpy()
-                    f = interpolate.interp2d(x, y, z, kind='cubic')
+                    f = interpolate.RectBivariateSpline(x, y, z.T, kx=3, ky=3)
                     all_rel_pos_bias.append(
-                        torch.Tensor(f(dx, dy)).contiguous().view(-1, 1).to(rel_pos_bias.device))
+                        torch.Tensor(f(dx, dy).T).contiguous().view(-1, 1).to(rel_pos_bias.device))
 
                 rel_pos_bias = torch.cat(all_rel_pos_bias, dim=-1)
 
